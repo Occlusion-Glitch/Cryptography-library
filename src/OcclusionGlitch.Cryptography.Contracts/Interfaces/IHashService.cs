@@ -19,7 +19,7 @@ public interface IHashService
     /// </summary>
     /// <param name="plainText">The raw data to be hashed.</param>
     /// <returns>A snapshot containing the resulting hash package and the specific strategy/key versions used.</returns>
-    HashResultSnapshot GenerateTargetHash(string plainText);
+    HashResultSnapshot Hash(string plainText);
 
     /// <summary>
     /// Verifies a plain text string against a hashed package. 
@@ -27,16 +27,16 @@ public interface IHashService
     /// allowing for seamless verification of legacy hashes.
     /// </summary>
     /// <param name="plainText">The raw data to verify.</param>
-    /// <param name="hashedPackage">The hash package (including header) stored in the database.</param>
+    /// <param name="storedHash">The hash package (including header) stored in the database.</param>
     /// <returns>A result indicating if the match was successful and if the hash should be updated to a newer target.</returns>
-    VerifyHashResultSnapshot VerifyHash(string plainText, string hashedPackage);
+    VerifyHashResultSnapshot Verify(string plainText, string storedHash);
 
     /// <summary>
     /// Checks whether a stored hash package was produced with an outdated strategy or pepper version, without the plain text.
     /// Useful for reporting how many records are still waiting for rotation.
     /// </summary>
-    /// <param name="hashedPackage">The hash package (including header) stored in the database.</param>
+    /// <param name="storedHash">The hash package (including header) stored in the database.</param>
     /// <returns><c>true</c> if the package does not match the current target strategy and pepper version.</returns>
-    bool RequiresRotation(string hashedPackage);
+    bool RequiresRotation(string storedHash);
     /* */
 }

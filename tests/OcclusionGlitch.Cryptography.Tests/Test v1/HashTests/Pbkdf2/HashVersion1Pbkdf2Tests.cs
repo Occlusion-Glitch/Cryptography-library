@@ -26,7 +26,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
     }
 
     [Fact]
-    public void GenerateTargetHash_ShouldProduceCorrectBinaryFormat_ForStrategy1()
+    public void Hash_ShouldProduceCorrectBinaryFormat_ForStrategy1()
     {
         // Arrange
         var strategy = HashStrategyProvider.GetStrategy(1);
@@ -34,7 +34,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         int expectedLength = 3 + strategy.SaltSize + strategy.HashSize;
 
         // Act
-        var result = _hashService.GenerateTargetHash("SecretPassword");
+        var result = _hashService.Hash("SecretPassword");
         var raw = Convert.FromBase64String(result.FullHash);
 
         // Assert
@@ -47,10 +47,10 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
     }
 
     [Fact]
-    public void VerifyHash_ShouldFlagRotation_WhenSystemUpgradedToStrategy20()
+    public void Verify_ShouldFlagRotation_WhenSystemUpgradedToStrategy20()
     {
         // 1. Створюємо хеш через PBKDF2 (Strategy 1)
-        var v1Hash = _hashService.GenerateTargetHash("Password123");
+        var v1Hash = _hashService.Hash("Password123");
 
         // 2. Налаштовуємо сервіс на використання Argon2id (Strategy 20) як цільової
         var upgradedOptions = Options.Create(new GlitchCryptOptions
@@ -62,7 +62,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         var upgradedService = new HashService(upgradedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо старий хеш новим сервісом
-        var result = upgradedService.VerifyHash("Password123", v1Hash.FullHash);
+        var result = upgradedService.Verify("Password123", v1Hash.FullHash);
 
         // Assert
         Assert.True(result.IsMatch);
@@ -71,10 +71,10 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
     }
 
     [Fact]
-    public void VerifyHash_ShouldFlagRotation_WhenPepperKeyVersionChanges()
+    public void Verify_ShouldFlagRotation_WhenPepperKeyVersionChanges()
     {
         // 1. Генеруємо хеш із Pepper версії 1
-        var oldKeyHash = _hashService.GenerateTargetHash("Password123");
+        var oldKeyHash = _hashService.Hash("Password123");
 
         // 2. Змінюємо в налаштуваннях цільову версію Pepper на 2
         var rotatedOptions = Options.Create(new GlitchCryptOptions
@@ -85,7 +85,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         var rotatedService = new HashService(rotatedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо
-        var result = rotatedService.VerifyHash("Password123", oldKeyHash.FullHash);
+        var result = rotatedService.Verify("Password123", oldKeyHash.FullHash);
 
         // Assert
         Assert.True(result.IsMatch);

@@ -16,7 +16,7 @@ public interface IEncryptionService
     /// <param name="plainText">The sensitive data to be encrypted.</param>
     /// <param name="associatedData">Optional additional data to be authenticated but not encrypted. <c>null</c> and an empty string are equivalent; any other value, including whitespace, must be passed identically to <see cref="Decrypt"/>.</param>
     /// <returns>A snapshot containing the full encrypted package (header + cipher) and its metadata.</returns>
-    EncryptResultSnapshot EncryptTarget(string plainText, string? associatedData = null);
+    EncryptResultSnapshot Encrypt(string plainText, string? associatedData = null);
 
     /// <summary>
     /// Decrypts the specified cipher text package. 

@@ -36,7 +36,7 @@ public class EncryptionService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public EncryptResultSnapshot EncryptTarget(string plainText, string? associatedData = null)
+    public EncryptResultSnapshot Encrypt(string plainText, string? associatedData = null)
     {
         // Check if the plain text is valid
         if (string.IsNullOrEmpty(plainText)) throw new GlitchCryptException("Plain text cannot be null or empty.");
@@ -58,7 +58,7 @@ public class EncryptionService(
         offset += settings.NonceSize;
         Span<byte> tag = pack.Slice(offset, settings.TagSize);
         offset += settings.TagSize;
-        Span<byte> cipherText = pack.Slice(offset);
+        Span<byte> cipherBytes = pack.Slice(offset);
 
         // Generate random salt and nonce directly into the package
         RandomNumberGenerator.Fill(salt);
@@ -72,7 +72,7 @@ public class EncryptionService(
 
             byte[] aad = BuildAssociatedData(header, associatedData);
             using (ICipherEngine engine = CipherEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
-                engine.Encrypt(nonce, dataBytes, cipherText, tag, aad);
+                engine.Encrypt(nonce, dataBytes, cipherBytes, tag, aad);
 
             // Formatting result
             var fullCipher = Convert.ToBase64String(finalPackage);
@@ -85,9 +85,9 @@ public class EncryptionService(
             CryptographicOperations.ZeroMemory(dataBytes);
         }
     }
-    public DecryptResultSnapshot Decrypt(string inputCipherText, string? associatedData = null)
+    public DecryptResultSnapshot Decrypt(string cipherText, string? associatedData = null)
     {
-        var (package, strategyId, keyVersion, settings) = ParsePackage(inputCipherText);
+        var (package, strategyId, keyVersion, settings) = ParsePackage(cipherText);
 
         // Unpack the data: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
         int offset = PackageHeader.Size;
@@ -99,7 +99,7 @@ public class EncryptionService(
         offset += settings.NonceSize;
         ReadOnlySpan<byte> tag = pack.Slice(offset, settings.TagSize);
         offset += settings.TagSize;
-        ReadOnlySpan<byte> cipherText = pack.Slice(offset);
+        ReadOnlySpan<byte> cipherBytes = pack.Slice(offset);
 
         byte[]? decryptedData = null;
         Span<byte> derivedKey = stackalloc byte[settings.KeySize];
@@ -109,10 +109,10 @@ public class EncryptionService(
             DeriveKey(settings, keyProvider.GetRequiredEncryptionKey(keyVersion), salt, header, derivedKey);
 
             // Decrypt and verify the authentication tag (throws on tampering of header, payload or associated data)
-            decryptedData = new byte[cipherText.Length];
+            decryptedData = new byte[cipherBytes.Length];
             byte[] aad = BuildAssociatedData(header, associatedData);
             using (ICipherEngine engine = CipherEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
-                engine.Decrypt(nonce, cipherText, decryptedData, tag, aad);
+                engine.Decrypt(nonce, cipherBytes, decryptedData, tag, aad);
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);

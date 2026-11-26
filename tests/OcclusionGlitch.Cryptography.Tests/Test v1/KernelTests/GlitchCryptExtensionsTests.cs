@@ -64,9 +64,9 @@ public class GlitchCryptExtensionsTests
         var hash = provider.GetRequiredService<IHashService>();
         var blindIndex = provider.GetRequiredService<IBlindIndexService>();
 
-        Assert.Equal("secret", encryption.Decrypt(encryption.EncryptTarget("secret").FullCipher).PlainText);
-        Assert.True(hash.VerifyHash("password", hash.GenerateTargetHash("password").FullHash).IsMatch);
-        Assert.False(blindIndex.RequiresRotation(blindIndex.GenerateTargetBlindIndex("value").FullBlindIndex));
+        Assert.Equal("secret", encryption.Decrypt(encryption.Encrypt("secret").FullCipher).PlainText);
+        Assert.True(hash.Verify("password", hash.Hash("password").FullHash).IsMatch);
+        Assert.False(blindIndex.RequiresRotation(blindIndex.CreateIndex("value").FullBlindIndex));
     }
 
     [Fact]

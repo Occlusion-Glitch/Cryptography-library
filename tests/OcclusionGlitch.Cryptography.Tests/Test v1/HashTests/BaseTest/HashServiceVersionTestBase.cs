@@ -48,29 +48,29 @@ public abstract class HashServiceVersionTestBase
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void GenerateTargetHash_ShouldThrow_WhenInputIsInvalid(string? invalidInput)
+    public void Hash_ShouldThrow_WhenInputIsInvalid(string? invalidInput)
     {
-        Assert.Throws<GlitchCryptException>(() => _hashService.GenerateTargetHash(invalidInput!));
+        Assert.Throws<GlitchCryptException>(() => _hashService.Hash(invalidInput!));
     }
 
     [Fact]
-    public void GenerateTargetHash_ShouldThrow_WhenKeyProviderReturnsEmptyKey()
+    public void Hash_ShouldThrow_WhenKeyProviderReturnsEmptyKey()
     {
         _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>()))
             .Returns(Array.Empty<byte>());
 
-        Assert.Throws<GlitchCryptException>(() => _hashService.GenerateTargetHash("Valid text"));
+        Assert.Throws<GlitchCryptException>(() => _hashService.Hash("Valid text"));
     }
 
     // === TEST METHODS (PASSWORD HASHING) === /* */
 
     [Theory]
     [MemberData(nameof(StandardTestStrings))]
-    public void GenerateTargetHash_ShouldBeProbabilistic(string input)
+    public void Hash_ShouldBeProbabilistic(string input)
     {
         // Act: Generate two hashes for the same input
-        var result1 = _hashService.GenerateTargetHash(input);
-        var result2 = _hashService.GenerateTargetHash(input);
+        var result1 = _hashService.Hash(input);
+        var result2 = _hashService.Hash(input);
 
         // Assert: Argon2id MUST produce different results due to random salt
         Assert.NotEqual(result1.FullHash, result2.FullHash);
@@ -82,13 +82,13 @@ public abstract class HashServiceVersionTestBase
 
     [Theory]
     [MemberData(nameof(StandardTestStrings))]
-    public void VerifyHash_ShouldReturnTrue_ForValidInput(string input)
+    public void Verify_ShouldReturnTrue_ForValidInput(string input)
     {
         // Arrange
-        var hashResult = _hashService.GenerateTargetHash(input);
+        var hashResult = _hashService.Hash(input);
 
         // Act
-        var verifyResult = _hashService.VerifyHash(input, hashResult.FullHash);
+        var verifyResult = _hashService.Verify(input, hashResult.FullHash);
 
         // Assert
         Assert.True(verifyResult.IsMatch);
@@ -98,34 +98,34 @@ public abstract class HashServiceVersionTestBase
 
     [Theory]
     [MemberData(nameof(StandardTestStrings))]
-    public void VerifyHash_ShouldReturnFalse_ForIncorrectInput(string input)
+    public void Verify_ShouldReturnFalse_ForIncorrectInput(string input)
     {
         // Arrange
-        var hashResult = _hashService.GenerateTargetHash(input);
+        var hashResult = _hashService.Hash(input);
 
         // Act
-        var verifyResult = _hashService.VerifyHash("Incorrect_Password_Value", hashResult.FullHash);
+        var verifyResult = _hashService.Verify("Incorrect_Password_Value", hashResult.FullHash);
 
         // Assert
         Assert.False(verifyResult.IsMatch);
     }
 
     [Fact]
-    public void VerifyHash_ShouldThrow_WhenPackageIsMalformed()
+    public void Verify_ShouldThrow_WhenPackageIsMalformed()
     {
         // Act & Assert
-        Assert.Throws<GlitchCryptException>(() => _hashService.VerifyHash("test", "NotBase64!!!"));
+        Assert.Throws<GlitchCryptException>(() => _hashService.Verify("test", "NotBase64!!!"));
 
         // Header too short (need at least 3 bytes)
         string tooShort = Convert.ToBase64String(new byte[] { 1, 0 });
-        Assert.Throws<GlitchCryptException>(() => _hashService.VerifyHash("test", tooShort));
+        Assert.Throws<GlitchCryptException>(() => _hashService.Verify("test", tooShort));
     }
 
     [Fact]
-    public void VerifyHash_ShouldReturnFalse_WhenHashDataIsTampered()
+    public void Verify_ShouldReturnFalse_WhenHashDataIsTampered()
     {
         // Arrange
-        var hashResult = _hashService.GenerateTargetHash("SensitiveData");
+        var hashResult = _hashService.Hash("SensitiveData");
         byte[] raw = Convert.FromBase64String(hashResult.FullHash);
 
         // Act: Flip a bit in the actual hash content (after metadata)
@@ -133,7 +133,7 @@ public abstract class HashServiceVersionTestBase
         var tampered = Convert.ToBase64String(raw);
 
         // Assert
-        var verifyResult = _hashService.VerifyHash("SensitiveData", tampered);
+        var verifyResult = _hashService.Verify("SensitiveData", tampered);
         Assert.False(verifyResult.IsMatch);
     }
     /* */

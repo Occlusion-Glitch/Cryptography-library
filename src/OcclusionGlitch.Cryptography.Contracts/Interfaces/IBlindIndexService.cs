@@ -27,7 +27,7 @@ public interface IBlindIndexService
     /// <param name="plainText">The raw data (e.g., Email, Phone) to index for searching.</param>
     /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Must match the value used when the field was indexed.</param>
     /// <returns>A snapshot containing all valid indices for the current search context.</returns>
-    BlindIndexResultSnapshot GenerateSearchIndices(string plainText, bool normalize = true);
+    BlindIndexResultSnapshot CreateSearchIndices(string plainText, bool normalize = true);
 
     /// <summary>
     /// Generates a single blind index using the current target strategy and pepper version.
@@ -36,14 +36,14 @@ public interface IBlindIndexService
     /// <param name="plainText">The raw data to index for storage.</param>
     /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Searches for this field must use the same value.</param>
     /// <returns>A snapshot of the primary searchable index that meets current security standards.</returns>
-    BlindIndexSnapshot GenerateTargetBlindIndex(string plainText, bool normalize = true);
+    BlindIndexSnapshot CreateIndex(string plainText, bool normalize = true);
 
     /// <summary>
     /// Checks whether a stored blind index was produced with an outdated strategy or pepper version.
-    /// Use it after a record is found to decide whether its index should be regenerated with <see cref="GenerateTargetBlindIndex"/>.
+    /// Use it after a record is found to decide whether its index should be regenerated with <see cref="CreateIndex"/>.
     /// </summary>
-    /// <param name="fullBlindIndex">The full blind index (including header) stored in the database.</param>
+    /// <param name="storedIndex">The full blind index (including header) stored in the database.</param>
     /// <returns><c>true</c> if the index does not match the current target strategy and pepper version.</returns>
-    bool RequiresRotation(string fullBlindIndex);
+    bool RequiresRotation(string storedIndex);
     /* */
 }

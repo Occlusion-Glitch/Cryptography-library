@@ -26,8 +26,8 @@ public class DefaultsAndDomainSeparationTests
     {
         var service = new BlindIndexService(Options.Create(new GlitchCryptOptions()), CreateKeyProvider().Object);
 
-        var target = service.GenerateTargetBlindIndex("user@example.com");
-        var search = service.GenerateSearchIndices("user@example.com");
+        var target = service.CreateIndex("user@example.com");
+        var search = service.CreateSearchIndices("user@example.com");
 
         Assert.False(string.IsNullOrEmpty(target.FullBlindIndex));
         Assert.Equal(target.FullBlindIndex, search.TargetBlindIndex.FullBlindIndex);
@@ -42,7 +42,7 @@ public class DefaultsAndDomainSeparationTests
         var service = new BlindIndexService(Options.Create(options), CreateKeyProvider().Object);
         const string text = "secret-value";
 
-        byte[] indexBytes = Convert.FromBase64String(service.GenerateTargetBlindIndex(text).FullBlindIndex)[3..];
+        byte[] indexBytes = Convert.FromBase64String(service.CreateIndex(text).FullBlindIndex)[3..];
         byte[] rawPepperHmac = HMACSHA256.HashData(Pepper, Encoding.UTF8.GetBytes(text.Normalize(NormalizationForm.FormC)));
 
         Assert.NotEqual(rawPepperHmac, indexBytes);
@@ -54,9 +54,9 @@ public class DefaultsAndDomainSeparationTests
         var options = new GlitchCryptOptions { TargetHashStrategyId = 1 };
         var service = new HashService(Options.Create(options), CreateKeyProvider().Object);
 
-        var hash = service.GenerateTargetHash("password");
+        var hash = service.Hash("password");
 
-        Assert.True(service.VerifyHash("password", hash.FullHash).IsMatch);
-        Assert.False(service.VerifyHash("wrong", hash.FullHash).IsMatch);
+        Assert.True(service.Verify("password", hash.FullHash).IsMatch);
+        Assert.False(service.Verify("wrong", hash.FullHash).IsMatch);
     }
 }

@@ -161,7 +161,7 @@ public abstract class EncryptionTestBase
     public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid(string plainText, string _)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText);
 
         // Act
         string cipherText = cipherResult.FullCipher;
@@ -175,7 +175,7 @@ public abstract class EncryptionTestBase
     public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
 
         // Act
         string cipherText = cipherResult.FullCipher;
@@ -190,7 +190,7 @@ public abstract class EncryptionTestBase
     public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid(string plainText, string _)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText!);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText!);
 
         // Act
         string cipherText = cipherResult.FullCipher;
@@ -205,7 +205,7 @@ public abstract class EncryptionTestBase
     public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText!, associatedData!);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText!, associatedData!);
         // Act
         string cipherText = cipherResult.FullCipher;
         Assert.NotEmpty(cipherText);
@@ -219,8 +219,8 @@ public abstract class EncryptionTestBase
     {
         // Plain texts for testing
         string plainText = "Same plain text";
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -235,8 +235,8 @@ public abstract class EncryptionTestBase
         string plainText = "Same plain text";
         string associatedData = "Same associated data";
 
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText, associatedData);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText, associatedData);
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
         Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
@@ -250,8 +250,8 @@ public abstract class EncryptionTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText1);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -268,8 +268,8 @@ public abstract class EncryptionTestBase
         string plainText2 = "Same plain text 2";
         string associatedData2 = "associated-data-2";
 
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData1);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData2);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText1, associatedData1);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData2);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -285,8 +285,8 @@ public abstract class EncryptionTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText1, associatedData);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -300,7 +300,7 @@ public abstract class EncryptionTestBase
     public void Encrypt_ShouldThrowException_WhenPlainTextIsInvalid(string? invalidText)
     {
         // Act & Assert
-        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.EncryptTarget(invalidText!));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Encrypt(invalidText!));
     }
     #endregion /* */
 
@@ -312,7 +312,7 @@ public abstract class EncryptionTestBase
     public void EncryptAndDecrypt_ShouldRestoreOriginalTextCorrectly(string expectedText, string _)
     {
         // Arrange & Act
-        var cipherResult = _defaultEncryptionService.EncryptTarget(expectedText);
+        var cipherResult = _defaultEncryptionService.Encrypt(expectedText);
         var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher);
 
         // Assert
@@ -325,7 +325,7 @@ public abstract class EncryptionTestBase
     public void EncryptAndDecrypt_ShouldRestoreOriginalText_WhenAssociatedDataMatches(string plainText, string associatedData)
     {
         // Act
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
         var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher, associatedData);
 
         // Assert
@@ -342,8 +342,8 @@ public abstract class EncryptionTestBase
         string plainText2 = "Text 2";
 
         // Act
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData);
-        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText1, associatedData);
+        var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData);
 
         var decryptResult1 = _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData);
         var decryptResult2 = _defaultEncryptionService.Decrypt(cipherResult2.FullCipher, associatedData);
@@ -366,7 +366,7 @@ public abstract class EncryptionTestBase
         string originalAd = "user-session-12345";
 
         // 1. Шифруємо з оригінальним AD
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, originalAd);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText, originalAd);
 
         // 2. Створюємо "зіпсований" AD (змінюємо всього один символ або біт)
         // Наприклад, міняємо '5' на '6' у кінці рядка
@@ -386,7 +386,7 @@ public abstract class EncryptionTestBase
         string associatedData2 = "Associated data 2-123";
         string plainText = "Some text";
 
-        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText, associatedData1);
+        var cipherResult1 = _defaultEncryptionService.Encrypt(plainText, associatedData1);
 
         // Act & Assert
 
@@ -407,7 +407,7 @@ public abstract class EncryptionTestBase
         string associatedData = "context-id-42";
 
         // 1. Отримуємо валідний пакет
-        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
 
         // 2. Декодуємо Base64 у масив байтів для маніпуляцій
         byte[] packageBytes = Convert.FromBase64String(cipherResult.FullCipher);

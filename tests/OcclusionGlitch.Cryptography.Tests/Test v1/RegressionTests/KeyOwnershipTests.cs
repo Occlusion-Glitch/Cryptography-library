@@ -30,8 +30,8 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new EncryptionService(Options.Create(new GlitchCryptOptions()), provider);
 
-        var first = service.EncryptTarget("first").FullCipher;
-        var second = service.EncryptTarget("second").FullCipher;
+        var first = service.Encrypt("first").FullCipher;
+        var second = service.Encrypt("second").FullCipher;
 
         Assert.Equal(ExpectedEncryptionKey, provider.EncryptionKey);
         Assert.Equal("first", service.Decrypt(first).PlainText);
@@ -45,12 +45,12 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new HashService(Options.Create(new GlitchCryptOptions { TargetHashStrategyId = 1 }), provider);
 
-        var first = service.GenerateTargetHash("password").FullHash;
-        var second = service.GenerateTargetHash("password").FullHash;
+        var first = service.Hash("password").FullHash;
+        var second = service.Hash("password").FullHash;
 
         Assert.Equal(ExpectedPepperKey, provider.PepperKey);
-        Assert.True(service.VerifyHash("password", first).IsMatch);
-        Assert.True(service.VerifyHash("password", second).IsMatch);
+        Assert.True(service.Verify("password", first).IsMatch);
+        Assert.True(service.Verify("password", second).IsMatch);
         Assert.Equal(ExpectedPepperKey, provider.PepperKey);
     }
 
@@ -60,8 +60,8 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new BlindIndexService(Options.Create(new GlitchCryptOptions()), provider);
 
-        var first = service.GenerateTargetBlindIndex("user@example.com").FullBlindIndex;
-        var second = service.GenerateTargetBlindIndex("user@example.com").FullBlindIndex;
+        var first = service.CreateIndex("user@example.com").FullBlindIndex;
+        var second = service.CreateIndex("user@example.com").FullBlindIndex;
 
         Assert.Equal(ExpectedPepperKey, provider.PepperKey);
         Assert.Equal(first, second);

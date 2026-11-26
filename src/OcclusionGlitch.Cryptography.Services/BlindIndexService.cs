@@ -26,7 +26,7 @@ public class BlindIndexService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public BlindIndexResultSnapshot GenerateSearchIndices(string plainText, bool normalize = true)
+    public BlindIndexResultSnapshot CreateSearchIndices(string plainText, bool normalize = true)
     {
         ValidatePlainText(plainText);
         string canonicalText = BlindIndexTextNormalizer.Canonicalize(plainText, normalize);
@@ -44,7 +44,7 @@ public class BlindIndexService(
         // RequiresRotation is true when legacy versions are still searched, i.e. some stored indices may be stale
         return new BlindIndexResultSnapshot(builder.ToImmutable(), builder.Count > 1);
     }
-    public BlindIndexSnapshot GenerateTargetBlindIndex(string plainText, bool normalize = true)
+    public BlindIndexSnapshot CreateIndex(string plainText, bool normalize = true)
     {
         ValidatePlainText(plainText);
         string canonicalText = BlindIndexTextNormalizer.Canonicalize(plainText, normalize);
@@ -52,9 +52,9 @@ public class BlindIndexService(
         // Generate a blind index using the target strategy and pepper version specified in options
         return CreateBlindIndexSnapshot(canonicalText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion, requiresRotation: false);
     }
-    public bool RequiresRotation(string fullBlindIndex)
+    public bool RequiresRotation(string storedIndex)
     {
-        var (_, strategyId, keyVersion, _) = ParsePackage(fullBlindIndex);
+        var (_, strategyId, keyVersion, _) = ParsePackage(storedIndex);
         return IsRotationRequired(strategyId, keyVersion);
     }
     /* */
@@ -89,10 +89,10 @@ public class BlindIndexService(
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
-    private (byte[] Package, byte StrategyId, ushort KeyVersion, BlindIndexStrategySnapshot Settings) ParsePackage(string fullBlindIndex)
+    private (byte[] Package, byte StrategyId, ushort KeyVersion, BlindIndexStrategySnapshot Settings) ParsePackage(string storedIndex)
     {
         // Decode the package and read its header
-        byte[] package = PackageHeader.Decode(fullBlindIndex);
+        byte[] package = PackageHeader.Decode(storedIndex);
         byte strategyId = PackageHeader.ReadStrategyId(package);
         ushort keyVersion = PackageHeader.ReadKeyVersion(package);
 

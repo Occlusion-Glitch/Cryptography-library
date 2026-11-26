@@ -29,7 +29,7 @@ public class RotationTests
     {
         // Record was indexed while target was (strategy 1, pepper 5)
         var oldService = BlindIndex(new GlitchCryptOptions { TargetBlindIndexStrategyId = 1, TargetPepperKeyVersion = 5 });
-        var storedIndex = oldService.GenerateTargetBlindIndex("user@example.com").FullBlindIndex;
+        var storedIndex = oldService.CreateIndex("user@example.com").FullBlindIndex;
 
         // Target moved to (strategy 2, pepper 6), old pair kept as legacy
         var newService = BlindIndex(new GlitchCryptOptions
@@ -38,7 +38,7 @@ public class RotationTests
             TargetPepperKeyVersion = 6,
             LegacyBlindIndexVersions = [new BlindIndexVersionOptions { StrategyId = 1, PepperKeyVersion = 5 }]
         });
-        var search = newService.GenerateSearchIndices("user@example.com");
+        var search = newService.CreateSearchIndices("user@example.com");
 
         Assert.Equal(2, search.AllFullIndices.Length);
         Assert.True(search.RequiresRotation);
@@ -63,7 +63,7 @@ public class RotationTests
             ]
         });
 
-        var search = service.GenerateSearchIndices("value");
+        var search = service.CreateSearchIndices("value");
 
         Assert.Equal(2, search.AllFullIndices.Length);
         Assert.Equal(search.AllFullIndices.Length, search.AllFullIndices.Select(i => i.FullBlindIndex).Distinct().Count());
@@ -72,7 +72,7 @@ public class RotationTests
     [Fact]
     public void BlindIndex_Search_WithoutLegacyVersions_DoesNotRequireRotation()
     {
-        var search = BlindIndex(new GlitchCryptOptions()).GenerateSearchIndices("value");
+        var search = BlindIndex(new GlitchCryptOptions()).CreateSearchIndices("value");
 
         Assert.Single(search.AllFullIndices);
         Assert.False(search.RequiresRotation);
@@ -91,7 +91,7 @@ public class RotationTests
     [Fact]
     public void Encryption_RequiresRotation_DetectsStrategyAndKeyChanges()
     {
-        var cipher = Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 1 }).EncryptTarget("data").FullCipher;
+        var cipher = Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 1 }).Encrypt("data").FullCipher;
 
         Assert.False(Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 1 }).RequiresRotation(cipher));
         Assert.True(Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 20, TargetEncryptionKeyVersion = 1 }).RequiresRotation(cipher));
@@ -110,7 +110,7 @@ public class RotationTests
     [Fact]
     public void Hash_RequiresRotation_DetectsStrategyAndPepperChanges()
     {
-        var hash = Hash(new GlitchCryptOptions { TargetHashStrategyId = 1, TargetPepperKeyVersion = 1 }).GenerateTargetHash("password").FullHash;
+        var hash = Hash(new GlitchCryptOptions { TargetHashStrategyId = 1, TargetPepperKeyVersion = 1 }).Hash("password").FullHash;
 
         Assert.False(Hash(new GlitchCryptOptions { TargetHashStrategyId = 1, TargetPepperKeyVersion = 1 }).RequiresRotation(hash));
         Assert.True(Hash(new GlitchCryptOptions { TargetHashStrategyId = 20, TargetPepperKeyVersion = 1 }).RequiresRotation(hash));

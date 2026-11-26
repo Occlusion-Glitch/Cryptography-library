@@ -52,8 +52,8 @@ public class GoldenVectorTests
             Microsoft.Extensions.Options.Options.Create(Options(o => { o.TargetBlindIndexStrategyId = strategyId; o.TargetPepperKeyVersion = pepperVersion; })),
             new FixedKeyProvider());
 
-        Assert.Equal(expected, service.GenerateTargetBlindIndex(text, normalize).FullBlindIndex);
-        Assert.Equal(expected, service.GenerateSearchIndices(text, normalize).TargetBlindIndex.FullBlindIndex);
+        Assert.Equal(expected, service.CreateIndex(text, normalize).FullBlindIndex);
+        Assert.Equal(expected, service.CreateSearchIndices(text, normalize).TargetBlindIndex.FullBlindIndex);
     }
     /* */
 
@@ -72,11 +72,11 @@ public class GoldenVectorTests
             Microsoft.Extensions.Options.Options.Create(Options(o => { o.TargetHashStrategyId = strategyId; o.TargetPepperKeyVersion = 1; })),
             new FixedKeyProvider());
 
-        var match = service.VerifyHash(password, storedHash);
+        var match = service.Verify(password, storedHash);
         Assert.True(match.IsMatch);
         Assert.False(match.RequiresRotation);
-        Assert.False(service.VerifyHash(password + "!", storedHash).IsMatch);
-        Assert.False(service.VerifyHash(password.ToUpperInvariant(), storedHash).IsMatch); // case is preserved
+        Assert.False(service.Verify(password + "!", storedHash).IsMatch);
+        Assert.False(service.Verify(password.ToUpperInvariant(), storedHash).IsMatch); // case is preserved
     }
     /* */
 

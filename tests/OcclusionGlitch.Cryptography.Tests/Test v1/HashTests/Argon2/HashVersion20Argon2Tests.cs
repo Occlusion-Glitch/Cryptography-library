@@ -39,7 +39,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
     }
 
     [Fact]
-    public void GenerateTargetHash_ShouldProduceCorrectBinaryFormat_ForStrategy20()
+    public void Hash_ShouldProduceCorrectBinaryFormat_ForStrategy20()
     {
         // Arrange
         var strategy = HashStrategyProvider.GetStrategy(20);
@@ -47,7 +47,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
         int expectedLength = 3 + strategy.SaltSize + strategy.HashSize;
 
         // Act
-        var result = _hashService.GenerateTargetHash("Argon2_Test_Password");
+        var result = _hashService.Hash("Argon2_Test_Password");
         var raw = Convert.FromBase64String(result.FullHash);
 
         // Assert
@@ -58,14 +58,14 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
     }
 
     [Fact]
-    public void VerifyHash_ShouldNotRequireRotation_WhenUsingCurrentVersion()
+    public void Verify_ShouldNotRequireRotation_WhenUsingCurrentVersion()
     {
         // Arrange
         var input = "Current_Password";
 
         // Act
-        var hashResult = _hashService.GenerateTargetHash(input);
-        var verifyResult = _hashService.VerifyHash(input, hashResult.FullHash);
+        var hashResult = _hashService.Hash(input);
+        var verifyResult = _hashService.Verify(input, hashResult.FullHash);
 
         // Assert: Оскільки дані та сервіс використовують ID 20, ротація не потрібна
         Assert.True(verifyResult.IsMatch);
@@ -74,10 +74,10 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
     }
 
     [Fact]
-    public void VerifyHash_ShouldFlagRotation_WhenPepperKeyVersionIsOutdated()
+    public void Verify_ShouldFlagRotation_WhenPepperKeyVersionIsOutdated()
     {
         // 1. Шифруємо поточною стратегією ID 20 та версією Pepper 1
-        var v1Hash = _hashService.GenerateTargetHash("SecurityFirst");
+        var v1Hash = _hashService.Hash("SecurityFirst");
 
         // 2. Створюємо сервіс, де Pepper ротований до версії 2
         var rotatedOptions = Options.Create(new GlitchCryptOptions
@@ -89,7 +89,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
         var rotatedService = new HashService(rotatedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо
-        var result = rotatedService.VerifyHash("SecurityFirst", v1Hash.FullHash);
+        var result = rotatedService.Verify("SecurityFirst", v1Hash.FullHash);
 
         // Assert
         Assert.True(result.IsMatch);

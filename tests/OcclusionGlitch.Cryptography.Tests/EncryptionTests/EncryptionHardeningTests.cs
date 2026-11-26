@@ -30,7 +30,7 @@ public class EncryptionHardeningTests
     {
         // Provider returns identical key material for every version, so only the header binding can detect the change
         var service = Encryption(SameKeyForAllVersions(), strategyId);
-        var package = Convert.FromBase64String(service.EncryptTarget("data", "ctx").FullCipher);
+        var package = Convert.FromBase64String(service.Encrypt("data", "ctx").FullCipher);
 
         package[2] ^= 0x01; // key version 1 -> 0
         var tampered = Convert.ToBase64String(package);
@@ -44,7 +44,7 @@ public class EncryptionHardeningTests
     public void WhitespaceAssociatedData_IsAuthenticated_NotIgnored()
     {
         var service = Encryption(SameKeyForAllVersions());
-        var cipher = service.EncryptTarget("data", "   ").FullCipher;
+        var cipher = service.Encrypt("data", "   ").FullCipher;
 
         Assert.Throws<GlitchCryptException>(() => service.Decrypt(cipher));
         Assert.Throws<GlitchCryptException>(() => service.Decrypt(cipher, " "));
@@ -56,8 +56,8 @@ public class EncryptionHardeningTests
     {
         var service = Encryption(SameKeyForAllVersions());
 
-        Assert.Equal("data", service.Decrypt(service.EncryptTarget("data", "").FullCipher).PlainText);
-        Assert.Equal("data", service.Decrypt(service.EncryptTarget("data").FullCipher, "").PlainText);
+        Assert.Equal("data", service.Decrypt(service.Encrypt("data", "").FullCipher).PlainText);
+        Assert.Equal("data", service.Decrypt(service.Encrypt("data").FullCipher, "").PlainText);
     }
     /* */
 
@@ -72,12 +72,12 @@ public class EncryptionHardeningTests
         var options = Options.Create(new GlitchCryptOptions { TargetHashStrategyId = 1 });
 
         var encryption = new EncryptionService(options, keyProvider.Object);
-        var encrypted = encryption.EncryptTarget("data");
+        var encrypted = encryption.Encrypt("data");
         Assert.Equal(encrypted.Header, encryption.Decrypt(Wrap(encrypted.FullCipher)).Header);
 
         var hash = new HashService(options, keyProvider.Object);
-        var hashed = hash.GenerateTargetHash("password");
-        Assert.Equal(hashed.Header, hash.VerifyHash("password", Wrap(hashed.FullHash)).Header);
+        var hashed = hash.Hash("password");
+        Assert.Equal(hashed.Header, hash.Verify("password", Wrap(hashed.FullHash)).Header);
     }
     /* */
 
@@ -88,14 +88,14 @@ public class EncryptionHardeningTests
         var mock = new Mock<IKeyProvider>();
         mock.Setup(k => k.GetEncryptionKey(It.IsAny<ushort>())).Throws(new KeyNotFoundException("no such key"));
 
-        var ex = Assert.Throws<GlitchCryptException>(() => Encryption(mock).EncryptTarget("data"));
+        var ex = Assert.Throws<GlitchCryptException>(() => Encryption(mock).Encrypt("data"));
         Assert.IsType<KeyNotFoundException>(ex.InnerException);
     }
 
     [Fact]
     public void Decrypt_Fails_WhenKeyProviderReturnsEmptyKey()
     {
-        var cipher = Encryption(SameKeyForAllVersions()).EncryptTarget("data").FullCipher;
+        var cipher = Encryption(SameKeyForAllVersions()).Encrypt("data").FullCipher;
         var empty = new Mock<IKeyProvider>();
         empty.Setup(k => k.GetEncryptionKey(It.IsAny<ushort>())).Returns(Array.Empty<byte>());
 
@@ -109,8 +109,8 @@ public class EncryptionHardeningTests
         mock.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Throws(new InvalidOperationException("vault down"));
         var options = Options.Create(new GlitchCryptOptions());
 
-        var hashEx = Assert.Throws<GlitchCryptException>(() => new HashService(options, mock.Object).GenerateTargetHash("p"));
-        var indexEx = Assert.Throws<GlitchCryptException>(() => new BlindIndexService(options, mock.Object).GenerateTargetBlindIndex("v"));
+        var hashEx = Assert.Throws<GlitchCryptException>(() => new HashService(options, mock.Object).Hash("p"));
+        var indexEx = Assert.Throws<GlitchCryptException>(() => new BlindIndexService(options, mock.Object).CreateIndex("v"));
         Assert.IsType<InvalidOperationException>(hashEx.InnerException);
         Assert.IsType<InvalidOperationException>(indexEx.InnerException);
     }

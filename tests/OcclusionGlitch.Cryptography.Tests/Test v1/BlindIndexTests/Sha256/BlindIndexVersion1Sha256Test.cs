@@ -17,14 +17,14 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
 
     // === TEST METHODS === /* */
     [Fact]
-    public void GenerateTargetBlindIndex_ShouldReturnCorrectFormat()
+    public void CreateIndex_ShouldReturnCorrectFormat()
     {
         // Arrange
         var service = CreateService();
         var plainText = "hello-world";
 
         // Act
-        var result = service.GenerateTargetBlindIndex(plainText);
+        var result = service.CreateIndex(plainText);
 
         // Assert
         Assert.NotNull(result);
@@ -36,7 +36,7 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
     }
 
     [Fact]
-    public void GenerateSearchIndices_WithLegacyKeys_ShouldReturnMultipleIndices()
+    public void CreateSearchIndices_WithLegacyKeys_ShouldReturnMultipleIndices()
     {
         // Arrange
         _options.TargetPepperKeyVersion = 100;
@@ -48,7 +48,7 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
         var service = CreateService();
 
         // Act
-        var result = service.GenerateSearchIndices("some-data");
+        var result = service.CreateSearchIndices("some-data");
 
         // Assert
         Assert.Equal(3, result.AllFullIndices.Length);
@@ -90,9 +90,9 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void GenerateTargetBlindIndex_ShouldThrowIfPlainTextInvalid(string invalidText)
+    public void CreateIndex_ShouldThrowIfPlainTextInvalid(string invalidText)
     {
         var service = CreateService();
-        Assert.Throws<GlitchCryptException>(() => service.GenerateTargetBlindIndex(invalidText));
+        Assert.Throws<GlitchCryptException>(() => service.CreateIndex(invalidText));
     }
 }

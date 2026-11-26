@@ -23,7 +23,7 @@ public class HashService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public HashResultSnapshot GenerateTargetHash(string plainText)
+    public HashResultSnapshot Hash(string plainText)
     {
         ValidatePlainText(plainText);
 
@@ -61,10 +61,10 @@ public class HashService(
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
-    public VerifyHashResultSnapshot VerifyHash(string plainText, string hashedPackage)
+    public VerifyHashResultSnapshot Verify(string plainText, string storedHash)
     {
         ValidatePlainText(plainText);
-        var (package, strategyId, keyVersion, settings) = ParsePackage(hashedPackage);
+        var (package, strategyId, keyVersion, settings) = ParsePackage(storedHash);
 
         // Unpack the salt and original hash from the package
         ReadOnlySpan<byte> salt = package.AsSpan(PackageHeader.Size, settings.SaltSize);
@@ -94,18 +94,18 @@ public class HashService(
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
-    public bool RequiresRotation(string hashedPackage)
+    public bool RequiresRotation(string storedHash)
     {
-        var (_, strategyId, keyVersion, _) = ParsePackage(hashedPackage);
+        var (_, strategyId, keyVersion, _) = ParsePackage(storedHash);
         return IsRotationRequired(strategyId, keyVersion);
     }
     /* */
 
     // === PRIVATE METHODS === /* */
-    private (byte[] Package, byte StrategyId, ushort KeyVersion, HashStrategySnapshot Settings) ParsePackage(string hashedPackage)
+    private (byte[] Package, byte StrategyId, ushort KeyVersion, HashStrategySnapshot Settings) ParsePackage(string storedHash)
     {
         // Decode the package and read its header
-        byte[] package = PackageHeader.Decode(hashedPackage);
+        byte[] package = PackageHeader.Decode(storedHash);
         byte strategyId = PackageHeader.ReadStrategyId(package);
         ushort keyVersion = PackageHeader.ReadKeyVersion(package);
 

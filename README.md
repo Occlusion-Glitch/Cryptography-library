@@ -9,6 +9,26 @@ Field-level encryption, password hashing and searchable blind indexes for .NET 1
 
 All three services share the same shape: create with the current *target* settings, read anything, and ask `RequiresRotation(...)` to find stale values.
 
+## When to use it
+
+**A good fit when you:**
+
+- store personal data (e-mails, phone numbers, IDs) **encrypted in the database for years** and need to rotate keys or switch algorithms without downtime;
+- need to **find records by an encrypted value** (exact match, e.g. log in by e-mail or look up a phone number) — this is what blind indexes are for;
+- want **one configuration, one key provider and one rotation model** for encryption, password hashing and search instead of three unrelated libraries;
+- want stored values to be **self-describing** (strategy and key version in every value), so a background job can find and re-protect stale data with `RequiresRotation(...)` without decrypting anything.
+
+**Probably not the right choice when you need:**
+
+| Need | Better option |
+|---|---|
+| Only short-lived encryption (cookies, tokens, anti-forgery) | ASP.NET Core Data Protection — built in, manages its own key ring. Microsoft notes it is not primarily intended for indefinite persistence of data, which is the case this library covers. |
+| Only password hashing in an ASP.NET Core Identity app | Identity's `PasswordHasher<TUser>` — already integrated and signals when a re-hash is needed. |
+| Transparent column encryption in EF Core (mark a property, done) | An EF Core value-converter based encryption package, or SQL Server Always Encrypted. This library has no EF Core integration yet: you call the services yourself. |
+| Search beyond exact match (`LIKE`, prefix, ranges, sorting) | Blind indexes only support equality. Consider a dedicated searchable-encryption solution or keep such fields unencrypted if acceptable. |
+| An independently audited or certified (e.g. FIPS 140) implementation | Platform or vendor libraries with a certification. This library uses the .NET cryptographic primitives, but its own code has **not been independently audited**. |
+| Fetching keys from a remote KMS on every call | `IKeyProvider` is synchronous; load and cache the keys at startup (the recommended pattern) or use a KMS SDK directly. |
+
 ## Packages
 
 | Package | Contents | Install it when |
@@ -19,7 +39,7 @@ All three services share the same shape: create with the current *target* settin
 
 ## Installation
 
-The packages are published to GitHub Packages. GitHub requires authentication even for reading, so create a personal access token (classic) with the `read:packages` scope and expose it as an environment variable, e.g. `GITHUB_PACKAGES_TOKEN`.
+The packages are currently published to GitHub Packages. GitHub requires authentication even for reading, so create a personal access token (classic) with the `read:packages` scope and expose it as an environment variable, e.g. `GITHUB_PACKAGES_TOKEN`.
 
 Add the feed in a `nuget.config` next to your solution:
 
@@ -220,6 +240,7 @@ Every value starts with a 3-byte header: `[strategy ID (1 byte)][key version (2 
 - Encryption, hashing and blind indexes use separate keys derived from your keys (HKDF with distinct labels), so reusing one pepper for hashing and indexing is safe.
 - Blind indexes are deterministic by design: equal inputs produce equal indexes. Index only what you need to search for.
 - Argon2id needs 32 MiB per hash; plan login throughput accordingly.
+- Found a vulnerability? Please report it privately as described in [SECURITY.md](SECURITY.md).
 
 ## Sample
 
@@ -249,6 +270,8 @@ git push origin v1.0.0
 ```
 
 Pre-release tags such as `v1.1.0-preview.1` work too. Follow semantic versioning: a breaking API change means a new major version. Changing a stored format is never done in place — it always gets a new strategy ID.
+
+The workflow authenticates with the built-in `GITHUB_TOKEN` and requests the `packages: write` permission itself, so no secret has to be configured.
 
 ## License
 

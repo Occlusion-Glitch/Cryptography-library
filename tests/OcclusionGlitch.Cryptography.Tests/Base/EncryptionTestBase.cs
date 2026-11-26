@@ -164,7 +164,7 @@ public abstract class EncryptionTestBase
         var cipherResult = _defaultEncryptionService.Encrypt(plainText);
 
         // Act
-        string cipherText = cipherResult.FullCipher;
+        string cipherText = cipherResult;
         Assert.NotEmpty(cipherText);
         Assert.True(IsPackageMinLengthValid(cipherText, _encryptionStrategySnapshot.SaltSize, _encryptionStrategySnapshot.NonceSize, _encryptionStrategySnapshot.TagSize), "Cipher text does not meet minimum length requirements.");
     }
@@ -178,7 +178,7 @@ public abstract class EncryptionTestBase
         var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
 
         // Act
-        string cipherText = cipherResult.FullCipher;
+        string cipherText = cipherResult;
         Assert.NotEmpty(cipherText);
         if (!IsPackageMinLengthValid(cipherText, _encryptionStrategySnapshot.SaltSize, _encryptionStrategySnapshot.NonceSize, _encryptionStrategySnapshot.TagSize))
             Assert.Fail("Cipher text does not meet minimum length requirements for a valid package.");
@@ -193,7 +193,7 @@ public abstract class EncryptionTestBase
         var cipherResult = _defaultEncryptionService.Encrypt(plainText!);
 
         // Act
-        string cipherText = cipherResult.FullCipher;
+        string cipherText = cipherResult;
         Assert.NotEmpty(cipherText);
         if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
             Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
@@ -207,7 +207,7 @@ public abstract class EncryptionTestBase
         // Encrypt the plain text and get the cipher result
         var cipherResult = _defaultEncryptionService.Encrypt(plainText!, associatedData!);
         // Act
-        string cipherText = cipherResult.FullCipher;
+        string cipherText = cipherResult;
         Assert.NotEmpty(cipherText);
         if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
             Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
@@ -223,8 +223,8 @@ public abstract class EncryptionTestBase
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText);
 
         // Act
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
+        Assert.NotEqual(cipherResult1, cipherResult2);
+        Assert.Equal(cipherResult1[..4], cipherResult2[..4]); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -238,8 +238,8 @@ public abstract class EncryptionTestBase
         var cipherResult1 = _defaultEncryptionService.Encrypt(plainText, associatedData);
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText, associatedData);
         // Act
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
+        Assert.NotEqual(cipherResult1, cipherResult2);
+        Assert.Equal(cipherResult1[..4], cipherResult2[..4]); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -254,8 +254,8 @@ public abstract class EncryptionTestBase
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2);
 
         // Act
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
+        Assert.NotEqual(cipherResult1, cipherResult2);
+        Assert.Equal(cipherResult1[..4], cipherResult2[..4]); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -272,8 +272,8 @@ public abstract class EncryptionTestBase
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData2);
 
         // Act
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
+        Assert.NotEqual(cipherResult1, cipherResult2);
+        Assert.Equal(cipherResult1[..4], cipherResult2[..4]); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -289,8 +289,8 @@ public abstract class EncryptionTestBase
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData);
 
         // Act
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
+        Assert.NotEqual(cipherResult1, cipherResult2);
+        Assert.Equal(cipherResult1[..4], cipherResult2[..4]); // Header should be the same since strategy ID and key version are the same
     }
 
     // === TESTS (ENCRYPTION INVALID EXPECTATIONS) ===
@@ -313,7 +313,7 @@ public abstract class EncryptionTestBase
     {
         // Arrange & Act
         var cipherResult = _defaultEncryptionService.Encrypt(expectedText);
-        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult);
 
         // Assert
         Assert.Equal(expectedText, decryptResult.PlainText);
@@ -326,7 +326,7 @@ public abstract class EncryptionTestBase
     {
         // Act
         var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
-        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher, associatedData);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult, associatedData);
 
         // Assert
         Assert.Equal(plainText, decryptResult.PlainText);
@@ -345,12 +345,12 @@ public abstract class EncryptionTestBase
         var cipherResult1 = _defaultEncryptionService.Encrypt(plainText1, associatedData);
         var cipherResult2 = _defaultEncryptionService.Encrypt(plainText2, associatedData);
 
-        var decryptResult1 = _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData);
-        var decryptResult2 = _defaultEncryptionService.Decrypt(cipherResult2.FullCipher, associatedData);
+        var decryptResult1 = _defaultEncryptionService.Decrypt(cipherResult1, associatedData);
+        var decryptResult2 = _defaultEncryptionService.Decrypt(cipherResult2, associatedData);
 
         // Assert
         // Перевіряємо, що шифротексти різні (це важливо для безпеки)
-        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.NotEqual(cipherResult1, cipherResult2);
 
         // Перевіряємо точність відновлення даних
         Assert.Equal(plainText1, decryptResult1.PlainText);
@@ -374,7 +374,7 @@ public abstract class EncryptionTestBase
 
         // Act & Assert
         // Навіть якщо FullCipher ідеально правильний, зміна AD робить пакет невалідним
-        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult.FullCipher, tamperedAd));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult, tamperedAd));
     }
 
     [Fact]
@@ -391,10 +391,10 @@ public abstract class EncryptionTestBase
         // Act & Assert
 
         // 1. Перевіряємо, що при зміні AD дешифрування неможливе (основна мета тесту)
-        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData2));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult1, associatedData2));
 
         // 2. Перевіряємо, що з правильним AD все працює
-        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData1);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult1, associatedData1);
         Assert.Equal(plainText, decryptResult.PlainText);
     }
 
@@ -410,7 +410,7 @@ public abstract class EncryptionTestBase
         var cipherResult = _defaultEncryptionService.Encrypt(plainText, associatedData);
 
         // 2. Декодуємо Base64 у масив байтів для маніпуляцій
-        byte[] packageBytes = Convert.FromBase64String(cipherResult.FullCipher);
+        byte[] packageBytes = Convert.FromBase64String(cipherResult);
 
         // 3. Змінюємо останній байт (це гарантовано частина Tag або CipherText)
         // Використовуємо XOR, щоб просто інвертувати один біт

@@ -17,7 +17,6 @@ internal static class HashEngineFactory
     /// </summary>
     /// <param name="engineType">The type of hashing engine to create (e.g., PBKDF2, Argon2id).</param>
     /// <param name="settings">The general hashing settings (iterations, algorithm name).</param>
-    /// <param name="argon2Custom">Optional custom Argon2 settings (memory, parallelism) if different from the default snapshot.</param>
     /// <returns>An implementation of <see cref="IHashEngine"/>.</returns>
     /// <exception cref="GlitchCryptException">Thrown when an unsupported engine type is requested or settings are missing.</exception>
     public static IHashEngine Create(

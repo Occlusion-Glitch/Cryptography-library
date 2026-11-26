@@ -15,7 +15,7 @@ public class NormalizationTests
         keyProvider.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Range(v, 32).Select(i => (byte)i).ToArray());
         return new BlindIndexService(Options.Create(options ?? new GlitchCryptOptions()), keyProvider.Object);
     }
-    private static string Index(string text, bool normalize) => CreateService().CreateIndex(text, normalize).FullBlindIndex;
+    private static string Index(string text, bool normalize) => CreateService().CreateIndex(text, normalize);
     /* */
 
     // === TESTS === /* */
@@ -60,7 +60,7 @@ public class NormalizationTests
     {
         // Record indexed with legacy (strategy 1, pepper 3), normalized
         var stored = CreateService(new GlitchCryptOptions { TargetBlindIndexStrategyId = 1, TargetPepperKeyVersion = 3 })
-            .CreateIndex("User@Example.com", normalize: true).FullBlindIndex;
+            .CreateIndex("User@Example.com", normalize: true);
 
         var search = CreateService(new GlitchCryptOptions
         {
@@ -69,7 +69,7 @@ public class NormalizationTests
             LegacyBlindIndexVersions = [new BlindIndexVersionOptions { StrategyId = 1, PepperKeyVersion = 3 }]
         }).CreateSearchIndices("  USER@example.COM ", normalize: true);
 
-        Assert.Contains(search.AllFullIndices, i => i.FullBlindIndex == stored);
+        Assert.Contains(search, i => i == stored);
     }
     /* */
 }

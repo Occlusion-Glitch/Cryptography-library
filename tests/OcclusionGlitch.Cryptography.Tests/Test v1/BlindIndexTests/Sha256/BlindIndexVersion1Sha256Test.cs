@@ -1,6 +1,4 @@
-﻿using Microsoft.Extensions.Options;
-using OcclusionGlitch.Cryptography.Contracts.Exceptions;
-using OcclusionGlitch.Cryptography.Contracts.Snapshots;
+﻿using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Tests.BlindIndexTests.BaseTest;
 using System.Text;
 
@@ -27,12 +25,11 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
         var result = service.CreateIndex(plainText);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.False(result.RequiresRotation);
-        AssertBlindIndexHeader(result.FullBlindIndex, _options.TargetBlindIndexStrategyId, 1);
+        Assert.False(service.RequiresRotation(result));
+        AssertBlindIndexHeader(result, _options.TargetBlindIndexStrategyId, 1);
 
-        // Перевірка префіксу (перші 4 символи Base64 для 3 байтів заголовка)
-        Assert.Equal(result.FullBlindIndex.Substring(0, _base64HeaderLength), result.Header);
+        // Стратегія 1: 3 байти (header) + 32 байти (hash) = 35 байт -> 48 символів Base64
+        Assert.Equal(48, result.Length);
     }
 
     [Fact]
@@ -51,48 +48,41 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
         var result = service.CreateSearchIndices("some-data");
 
         // Assert
-        Assert.Equal(3, result.AllFullIndices.Length);
-        Assert.True(result.RequiresRotation);
+        Assert.Equal(3, result.Count);
 
         // Шукаємо конкретні версії, розкодовуючи заголовок
-        var targetIndex = FindSnapshotByVersion(result.AllFullIndices, 100);
-        var legacyIndex99 = FindSnapshotByVersion(result.AllFullIndices, 99);
-        var legacyIndex98 = FindSnapshotByVersion(result.AllFullIndices, 98);
+        var targetIndex = FindIndexByVersion(result, 100);
+        var legacyIndex99 = FindIndexByVersion(result, 99);
+        var legacyIndex98 = FindIndexByVersion(result, 98);
 
-        Assert.False(targetIndex.RequiresRotation);
-        Assert.True(legacyIndex99.RequiresRotation);
-        Assert.True(legacyIndex98.RequiresRotation);
+        Assert.Equal(targetIndex, result[0]); // цільовий індекс завжди перший
+        Assert.False(service.RequiresRotation(targetIndex));
+        Assert.True(service.RequiresRotation(legacyIndex99));
+        Assert.True(service.RequiresRotation(legacyIndex98));
 
         // Додатково перевіряємо заголовок через базовий метод
-        AssertBlindIndexHeader(legacyIndex99.FullBlindIndex, _options.TargetBlindIndexStrategyId, 99);
-    }
-
-    /// <summary>
-    /// Допоміжний метод для пошуку Snapshot за версією ключа всередині Base64
-    /// </summary>
-    private BlindIndexSnapshot FindSnapshotByVersion(IEnumerable<BlindIndexSnapshot> snapshots, ushort expectedVersion)
-    {
-        BlindIndexSnapshot? snapshot = snapshots.FirstOrDefault(s =>
-        {
-            var bytes = Convert.FromBase64String(s.FullBlindIndex);
-            if (bytes.Length < 3) return false;
-            ushort actualVersion = (ushort)((bytes[1] << 8) | bytes[2]);
-            return actualVersion == expectedVersion;
-        });
-
-        if (snapshot == null)
-            throw new Exception($"Snapshot with version {expectedVersion} not found in the result.");
-
-        return (BlindIndexSnapshot)snapshot;
+        AssertBlindIndexHeader(legacyIndex99, _options.TargetBlindIndexStrategyId, 99);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void CreateIndex_ShouldThrowIfPlainTextInvalid(string invalidText)
+    public void CreateIndex_ShouldThrowIfPlainTextInvalid(string? invalidText)
     {
         var service = CreateService();
-        Assert.Throws<GlitchCryptException>(() => service.CreateIndex(invalidText));
+        Assert.Throws<GlitchCryptException>(() => service.CreateIndex(invalidText!));
     }
+    /* */
+
+    // === HELPERS === /* */
+    /// <summary>Finds the index whose header contains the expected pepper key version.</summary>
+    private static string FindIndexByVersion(IEnumerable<string> indices, ushort expectedVersion)
+        => indices.FirstOrDefault(index =>
+           {
+               var bytes = Convert.FromBase64String(index);
+               return bytes.Length >= 3 && (ushort)((bytes[1] << 8) | bytes[2]) == expectedVersion;
+           })
+           ?? throw new Exception($"Index with version {expectedVersion} not found in the result.");
+    /* */
 }

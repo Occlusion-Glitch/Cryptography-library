@@ -1,6 +1,4 @@
-﻿using Microsoft.Extensions.Options;
-using OcclusionGlitch.Cryptography.Contracts.Exceptions;
-using OcclusionGlitch.Cryptography.Contracts.Snapshots;
+﻿using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Tests.BlindIndexTests.BaseTest;
 using System.Text;
 
@@ -27,19 +25,15 @@ public class BlindIndexVersion2Sha256Test : BlindIndexServiceTestBase
         var result = service.CreateIndex(plainText);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.False(result.RequiresRotation);
+        Assert.False(service.RequiresRotation(result));
 
-        // Перевірка заголовка: ID має бути 2, версія 100
-        AssertBlindIndexHeader(result.FullBlindIndex, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion);
+        // Перевірка заголовка: ID стратегії 2, цільова версія pepper
+        AssertBlindIndexHeader(result, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion);
 
         // Перевірка довжини для Стратегії 2:
         // 3 байти (header) + 16 байт (hash) = 19 байт.
         // Base64 для 19 байт завжди має довжину 28 символів (включаючи padding '==')
-        Assert.Equal(28, result.FullBlindIndex.Length);
-
-        // Перевірка префіксу (перші 4 символи Base64 відповідають 3 байтам заголовка)
-        Assert.Equal(result.FullBlindIndex.Substring(0, _base64HeaderLength), result.Header);
+        Assert.Equal(28, result.Length);
     }
 
     [Fact]
@@ -56,51 +50,43 @@ public class BlindIndexVersion2Sha256Test : BlindIndexServiceTestBase
         var result = service.CreateSearchIndices("some-data");
 
         // Assert
-        Assert.Equal(3, result.AllFullIndices.Length);
-        Assert.True(result.RequiresRotation);
+        Assert.Equal(3, result.Count);
 
         // Перевіряємо, що всі індекси мають довжину, відповідну 2-й стратегії (28 символів Base64)
-        foreach (var snapshot in result.AllFullIndices)
-            Assert.Equal(28, snapshot.FullBlindIndex.Length);
+        foreach (var index in result)
+            Assert.Equal(28, index.Length);
 
         // Пошук та валідація конкретних версій
-        var targetIndex = FindSnapshotByVersion(result.AllFullIndices, _options.TargetPepperKeyVersion);
-        var legacyIndex99 = FindSnapshotByVersion(result.AllFullIndices, 99);
+        var targetIndex = FindIndexByVersion(result, _options.TargetPepperKeyVersion);
+        var legacyIndex99 = FindIndexByVersion(result, 99);
 
-        Assert.False(targetIndex.RequiresRotation);
-        Assert.True(legacyIndex99.RequiresRotation);
+        Assert.Equal(targetIndex, result[0]); // цільовий індекс завжди перший
+        Assert.False(service.RequiresRotation(targetIndex));
+        Assert.True(service.RequiresRotation(legacyIndex99));
 
         // Перевірка, що навіть у legacy індексу правильний ID стратегії (2)
-        AssertBlindIndexHeader(legacyIndex99.FullBlindIndex, _options.TargetBlindIndexStrategyId, 99);
-    }
-
-    /// <summary>
-    /// Допоміжний метод для пошуку Snapshot за версією ключа всередині Base64
-    /// </summary>
-    private BlindIndexSnapshot FindSnapshotByVersion(IEnumerable<BlindIndexSnapshot> snapshots, ushort expectedVersion)
-    {
-        BlindIndexSnapshot? snapshot = snapshots.FirstOrDefault(s =>
-        {
-            var bytes = Convert.FromBase64String(s.FullBlindIndex);
-            if (bytes.Length < 3) return false;
-            ushort actualVersion = (ushort)((bytes[1] << 8) | bytes[2]);
-            return actualVersion == expectedVersion;
-        });
-
-        if (snapshot == null)
-            throw new Exception($"Snapshot with version {expectedVersion} not found. Strategy: {_options.TargetBlindIndexStrategyId}");
-
-        return (BlindIndexSnapshot)snapshot;
+        AssertBlindIndexHeader(legacyIndex99, _options.TargetBlindIndexStrategyId, 99);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void CreateIndex_ShouldThrowIfPlainTextInvalid(string invalidText)
+    public void CreateIndex_ShouldThrowIfPlainTextInvalid(string? invalidText)
     {
         var service = CreateService();
-        Assert.Throws<GlitchCryptException>(() => service.CreateIndex(invalidText));
+        Assert.Throws<GlitchCryptException>(() => service.CreateIndex(invalidText!));
     }
+    /* */
+
+    // === HELPERS === /* */
+    /// <summary>Finds the index whose header contains the expected pepper key version.</summary>
+    private string FindIndexByVersion(IEnumerable<string> indices, ushort expectedVersion)
+        => indices.FirstOrDefault(index =>
+           {
+               var bytes = Convert.FromBase64String(index);
+               return bytes.Length >= 3 && (ushort)((bytes[1] << 8) | bytes[2]) == expectedVersion;
+           })
+           ?? throw new Exception($"Index with version {expectedVersion} not found. Strategy: {_options.TargetBlindIndexStrategyId}");
     /* */
 }

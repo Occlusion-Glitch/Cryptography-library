@@ -2,7 +2,7 @@
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
-using OcclusionGlitch.Cryptography.Contracts.Snapshots;
+using OcclusionGlitch.Cryptography.Contracts.Results;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
@@ -23,7 +23,7 @@ public class HashService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public HashResultSnapshot Hash(string plainText)
+    public string Hash(string plainText)
     {
         ValidatePlainText(plainText);
 
@@ -51,8 +51,7 @@ public class HashService(
             hashBuffer.CopyTo(finalPackage.AsSpan(PackageHeader.Size + settings.SaltSize));
 
             // Convert the final package to Base64 for storage or transmission
-            var fullHash = Convert.ToBase64String(finalPackage);
-            return new HashResultSnapshot(fullHash, PackageHeader.GetBase64Header(finalPackage));
+            return Convert.ToBase64String(finalPackage);
         }
         finally
         {
@@ -61,7 +60,7 @@ public class HashService(
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
-    public VerifyHashResultSnapshot Verify(string plainText, string storedHash)
+    public VerifyResult Verify(string plainText, string storedHash)
     {
         ValidatePlainText(plainText);
         var (package, strategyId, keyVersion, settings) = ParsePackage(storedHash);
@@ -85,7 +84,7 @@ public class HashService(
 
             // Compare the original hash with the computed hash in a time-constant manner
             var isMatch = CryptographicOperations.FixedTimeEquals(originalHash, computedHash);
-            return new VerifyHashResultSnapshot(isMatch, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(package));
+            return new VerifyResult(isMatch, IsRotationRequired(strategyId, keyVersion));
         }
         finally
         {

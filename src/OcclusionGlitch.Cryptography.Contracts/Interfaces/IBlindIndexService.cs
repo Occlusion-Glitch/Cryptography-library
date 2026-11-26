@@ -1,6 +1,4 @@
-﻿using OcclusionGlitch.Cryptography.Contracts.Snapshots;
-
-namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
+﻿namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 
 /// <summary>
 /// Provides services for generating searchable "blind" indexes over encrypted data. 
@@ -21,22 +19,23 @@ public interface IBlindIndexService
 {
     // === CLIENT METHODS === /* */
     /// <summary>
-    /// Generates a complete set of searchable indices (target + allowed legacy versions) for the given plain text.
-    /// Use this method when performing a search query against the database to find records regardless of their rotation state.
-    /// </summary>
-    /// <param name="plainText">The raw data (e.g., Email, Phone) to index for searching.</param>
-    /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Must match the value used when the field was indexed.</param>
-    /// <returns>A snapshot containing all valid indices for the current search context.</returns>
-    BlindIndexResultSnapshot CreateSearchIndices(string plainText, bool normalize = true);
-
-    /// <summary>
     /// Generates a single blind index using the current target strategy and pepper version.
     /// Use this method when inserting new records or performing a full rotation of existing ones.
     /// </summary>
     /// <param name="plainText">The raw data to index for storage.</param>
     /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Searches for this field must use the same value.</param>
-    /// <returns>A snapshot of the primary searchable index that meets current security standards.</returns>
-    BlindIndexSnapshot CreateIndex(string plainText, bool normalize = true);
+    /// <returns>The blind index (header + keyed hash) as a Base64 string, ready to be stored.</returns>
+    string CreateIndex(string plainText, bool normalize = true);
+
+    /// <summary>
+    /// Generates every index the value may currently be stored under: the target index first, followed by one index per
+    /// legacy version from <c>LegacyBlindIndexVersions</c>. Use the list directly in a query, e.g. <c>WHERE EmailIndex IN (...)</c>,
+    /// then call <see cref="RequiresRotation"/> on the found record's index to decide whether to replace it with <see cref="CreateIndex"/>.
+    /// </summary>
+    /// <param name="plainText">The raw data (e.g., Email, Phone) to search for.</param>
+    /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Must match the value used when the field was indexed.</param>
+    /// <returns>The distinct indices to search for; the first element is always the target index.</returns>
+    IReadOnlyList<string> CreateSearchIndices(string plainText, bool normalize = true);
 
     /// <summary>
     /// Checks whether a stored blind index was produced with an outdated strategy or pepper version.

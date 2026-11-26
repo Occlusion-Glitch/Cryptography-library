@@ -73,11 +73,11 @@ public abstract class HashServiceVersionTestBase
         var result2 = _hashService.Hash(input);
 
         // Assert: Argon2id MUST produce different results due to random salt
-        Assert.NotEqual(result1.FullHash, result2.FullHash);
+        Assert.NotEqual(result1, result2);
 
         // Metadata must be the same (Strategy and Key Version)
-        Assert.Equal(result1.Header, result2.Header);
-        Assert.Equal(_base64HeaderLength, result1.Header.Length);
+        Assert.Equal(result1[..4], result2[..4]);
+        Assert.Equal(_base64HeaderLength, result1[..4].Length);
     }
 
     [Theory]
@@ -88,12 +88,11 @@ public abstract class HashServiceVersionTestBase
         var hashResult = _hashService.Hash(input);
 
         // Act
-        var verifyResult = _hashService.Verify(input, hashResult.FullHash);
+        var verifyResult = _hashService.Verify(input, hashResult);
 
         // Assert
         Assert.True(verifyResult.IsMatch);
         Assert.False(verifyResult.RequiresRotation);
-        Assert.Equal(hashResult.Header, verifyResult.Header);
     }
 
     [Theory]
@@ -104,7 +103,7 @@ public abstract class HashServiceVersionTestBase
         var hashResult = _hashService.Hash(input);
 
         // Act
-        var verifyResult = _hashService.Verify("Incorrect_Password_Value", hashResult.FullHash);
+        var verifyResult = _hashService.Verify("Incorrect_Password_Value", hashResult);
 
         // Assert
         Assert.False(verifyResult.IsMatch);
@@ -126,7 +125,7 @@ public abstract class HashServiceVersionTestBase
     {
         // Arrange
         var hashResult = _hashService.Hash("SensitiveData");
-        byte[] raw = Convert.FromBase64String(hashResult.FullHash);
+        byte[] raw = Convert.FromBase64String(hashResult);
 
         // Act: Flip a bit in the actual hash content (after metadata)
         raw[raw.Length - 1] ^= 0x01;

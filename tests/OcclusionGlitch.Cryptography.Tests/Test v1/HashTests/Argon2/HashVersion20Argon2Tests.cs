@@ -48,7 +48,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
 
         // Act
         var result = _hashService.Hash("Argon2_Test_Password");
-        var raw = Convert.FromBase64String(result.FullHash);
+        var raw = Convert.FromBase64String(result);
 
         // Assert
         Assert.Equal(expectedLength, raw.Length);
@@ -65,12 +65,11 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
 
         // Act
         var hashResult = _hashService.Hash(input);
-        var verifyResult = _hashService.Verify(input, hashResult.FullHash);
+        var verifyResult = _hashService.Verify(input, hashResult);
 
         // Assert: Оскільки дані та сервіс використовують ID 20, ротація не потрібна
         Assert.True(verifyResult.IsMatch);
         Assert.False(verifyResult.RequiresRotation);
-        Assert.Equal(hashResult.Header, verifyResult.Header);
     }
 
     [Fact]
@@ -89,7 +88,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
         var rotatedService = new HashService(rotatedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо
-        var result = rotatedService.Verify("SecurityFirst", v1Hash.FullHash);
+        var result = rotatedService.Verify("SecurityFirst", v1Hash);
 
         // Assert
         Assert.True(result.IsMatch);

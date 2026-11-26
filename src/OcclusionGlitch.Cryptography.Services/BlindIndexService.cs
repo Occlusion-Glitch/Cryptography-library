@@ -2,7 +2,6 @@
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
-using OcclusionGlitch.Cryptography.Contracts.Snapshots;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
@@ -10,7 +9,6 @@ using OcclusionGlitch.Cryptography.Services.Internal.Normalization;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
-using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -26,31 +24,29 @@ public class BlindIndexService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public BlindIndexResultSnapshot CreateSearchIndices(string plainText, bool normalize = true)
-    {
-        ValidatePlainText(plainText);
-        string canonicalText = BlindIndexTextNormalizer.Canonicalize(plainText, normalize);
-
-        // The target index always comes first
-        var builder = ImmutableArray.CreateBuilder<BlindIndexSnapshot>();
-        builder.Add(CreateBlindIndexSnapshot(canonicalText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion, requiresRotation: false));
-
-        // Add an index for every legacy (strategy + pepper) pair, skipping duplicates and the target pair itself
-        var addedVersions = new HashSet<(byte, ushort)> { (_options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion) };
-        foreach (var legacy in _options.LegacyBlindIndexVersions ?? [])
-            if (legacy is not null && addedVersions.Add((legacy.StrategyId, legacy.PepperKeyVersion)))
-                builder.Add(CreateBlindIndexSnapshot(canonicalText, legacy.StrategyId, legacy.PepperKeyVersion, requiresRotation: true));
-
-        // RequiresRotation is true when legacy versions are still searched, i.e. some stored indices may be stale
-        return new BlindIndexResultSnapshot(builder.ToImmutable(), builder.Count > 1);
-    }
-    public BlindIndexSnapshot CreateIndex(string plainText, bool normalize = true)
+    public string CreateIndex(string plainText, bool normalize = true)
     {
         ValidatePlainText(plainText);
         string canonicalText = BlindIndexTextNormalizer.Canonicalize(plainText, normalize);
 
         // Generate a blind index using the target strategy and pepper version specified in options
-        return CreateBlindIndexSnapshot(canonicalText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion, requiresRotation: false);
+        return ComputeIndex(canonicalText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion);
+    }
+    public IReadOnlyList<string> CreateSearchIndices(string plainText, bool normalize = true)
+    {
+        ValidatePlainText(plainText);
+        string canonicalText = BlindIndexTextNormalizer.Canonicalize(plainText, normalize);
+
+        // The target index always comes first
+        var indices = new List<string> { ComputeIndex(canonicalText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion) };
+
+        // Add an index for every legacy (strategy + pepper) pair, skipping duplicates and the target pair itself
+        var addedVersions = new HashSet<(byte, ushort)> { (_options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion) };
+        foreach (var legacy in _options.LegacyBlindIndexVersions ?? [])
+            if (legacy is not null && addedVersions.Add((legacy.StrategyId, legacy.PepperKeyVersion)))
+                indices.Add(ComputeIndex(canonicalText, legacy.StrategyId, legacy.PepperKeyVersion));
+
+        return indices.AsReadOnly();
     }
     public bool RequiresRotation(string storedIndex)
     {
@@ -60,7 +56,7 @@ public class BlindIndexService(
     /* */
 
     // === PRIVATE METHODS === /* */
-    private BlindIndexSnapshot CreateBlindIndexSnapshot(string canonicalText, byte strategyId, ushort pepperKeyVersion, bool requiresRotation)
+    private string ComputeIndex(string canonicalText, byte strategyId, ushort pepperKeyVersion)
     {
         // Get the blind index strategy settings for the requested strategy ID
         var strategy = BlindIndexStrategyProvider.GetStrategy(strategyId);
@@ -79,8 +75,7 @@ public class BlindIndexService(
             keyedInput.AsSpan(0, strategy.OutputSize).CopyTo(package.AsSpan(PackageHeader.Size));
 
             // Convert the package to Base64 for storage or transmission
-            var fullBlindIndex = Convert.ToBase64String(package);
-            return new BlindIndexSnapshot(fullBlindIndex, requiresRotation, PackageHeader.GetBase64Header(package));
+            return Convert.ToBase64String(package);
         }
         finally
         {

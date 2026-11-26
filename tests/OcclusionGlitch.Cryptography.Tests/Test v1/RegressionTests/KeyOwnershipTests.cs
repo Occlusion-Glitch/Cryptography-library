@@ -30,8 +30,8 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new EncryptionService(Options.Create(new GlitchCryptOptions()), provider);
 
-        var first = service.Encrypt("first").FullCipher;
-        var second = service.Encrypt("second").FullCipher;
+        var first = service.Encrypt("first");
+        var second = service.Encrypt("second");
 
         Assert.Equal(ExpectedEncryptionKey, provider.EncryptionKey);
         Assert.Equal("first", service.Decrypt(first).PlainText);
@@ -45,8 +45,8 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new HashService(Options.Create(new GlitchCryptOptions { TargetHashStrategyId = 1 }), provider);
 
-        var first = service.Hash("password").FullHash;
-        var second = service.Hash("password").FullHash;
+        var first = service.Hash("password");
+        var second = service.Hash("password");
 
         Assert.Equal(ExpectedPepperKey, provider.PepperKey);
         Assert.True(service.Verify("password", first).IsMatch);
@@ -60,8 +60,8 @@ public class KeyOwnershipTests
         var provider = new CachingKeyProvider();
         var service = new BlindIndexService(Options.Create(new GlitchCryptOptions()), provider);
 
-        var first = service.CreateIndex("user@example.com").FullBlindIndex;
-        var second = service.CreateIndex("user@example.com").FullBlindIndex;
+        var first = service.CreateIndex("user@example.com");
+        var second = service.CreateIndex("user@example.com");
 
         Assert.Equal(ExpectedPepperKey, provider.PepperKey);
         Assert.Equal(first, second);

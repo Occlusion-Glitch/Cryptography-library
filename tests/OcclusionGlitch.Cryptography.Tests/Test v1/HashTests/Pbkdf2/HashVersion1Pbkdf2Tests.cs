@@ -35,7 +35,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
 
         // Act
         var result = _hashService.Hash("SecretPassword");
-        var raw = Convert.FromBase64String(result.FullHash);
+        var raw = Convert.FromBase64String(result);
 
         // Assert
         Assert.Equal(expectedLength, raw.Length);
@@ -62,7 +62,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         var upgradedService = new HashService(upgradedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо старий хеш новим сервісом
-        var result = upgradedService.Verify("Password123", v1Hash.FullHash);
+        var result = upgradedService.Verify("Password123", v1Hash);
 
         // Assert
         Assert.True(result.IsMatch);
@@ -85,7 +85,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         var rotatedService = new HashService(rotatedOptions, _keyProviderMock.Object);
 
         // 3. Верифікуємо
-        var result = rotatedService.Verify("Password123", oldKeyHash.FullHash);
+        var result = rotatedService.Verify("Password123", oldKeyHash);
 
         // Assert
         Assert.True(result.IsMatch);

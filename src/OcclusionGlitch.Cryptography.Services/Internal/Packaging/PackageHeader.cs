@@ -11,8 +11,6 @@ internal static class PackageHeader
     // === CONSTANTS === /* */
     /// <summary>Size of the header in raw bytes: 1 byte strategy ID + 2 bytes key version.</summary>
     public const int Size = 3;
-    /// <summary>Size of the header in Base64 characters (3 bytes encode to exactly 4 characters).</summary>
-    public const int Base64Size = 4;
     /* */
 
     // === CLIENT METHODS === /* */
@@ -48,11 +46,5 @@ internal static class PackageHeader
             throw new GlitchCryptException("Package is too short to contain the metadata header.");
         return package;
     }
-
-    /// <summary>
-    /// Returns the Base64-encoded header (<see cref="Base64Size"/> characters) of a decoded package. 
-    /// Built from the bytes rather than sliced from the input string, so it is correct even if the input contained whitespace.
-    /// </summary>
-    public static string GetBase64Header(ReadOnlySpan<byte> package) => Convert.ToBase64String(package.Slice(0, Size));
     /* */
 }

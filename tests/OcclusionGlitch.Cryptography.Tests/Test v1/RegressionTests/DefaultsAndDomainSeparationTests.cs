@@ -29,8 +29,8 @@ public class DefaultsAndDomainSeparationTests
         var target = service.CreateIndex("user@example.com");
         var search = service.CreateSearchIndices("user@example.com");
 
-        Assert.False(string.IsNullOrEmpty(target.FullBlindIndex));
-        Assert.Equal(target.FullBlindIndex, search.TargetBlindIndex.FullBlindIndex);
+        Assert.False(string.IsNullOrEmpty(target));
+        Assert.Equal(target, search[0]);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class DefaultsAndDomainSeparationTests
         var service = new BlindIndexService(Options.Create(options), CreateKeyProvider().Object);
         const string text = "secret-value";
 
-        byte[] indexBytes = Convert.FromBase64String(service.CreateIndex(text).FullBlindIndex)[3..];
+        byte[] indexBytes = Convert.FromBase64String(service.CreateIndex(text))[3..];
         byte[] rawPepperHmac = HMACSHA256.HashData(Pepper, Encoding.UTF8.GetBytes(text.Normalize(NormalizationForm.FormC)));
 
         Assert.NotEqual(rawPepperHmac, indexBytes);
@@ -56,7 +56,7 @@ public class DefaultsAndDomainSeparationTests
 
         var hash = service.Hash("password");
 
-        Assert.True(service.Verify("password", hash.FullHash).IsMatch);
-        Assert.False(service.Verify("wrong", hash.FullHash).IsMatch);
+        Assert.True(service.Verify("password", hash).IsMatch);
+        Assert.False(service.Verify("wrong", hash).IsMatch);
     }
 }

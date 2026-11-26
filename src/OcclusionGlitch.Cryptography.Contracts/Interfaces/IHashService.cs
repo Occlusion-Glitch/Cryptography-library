@@ -1,9 +1,9 @@
-﻿using OcclusionGlitch.Cryptography.Contracts.Snapshots;
+﻿using OcclusionGlitch.Cryptography.Contracts.Results;
 
 namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 
 /// <summary>
-/// Provides methods for secure data hashing and verification, 
+/// Provides methods for secure data hashing and verification,
 /// enforcing the "Target" security standards defined in the system options.
 /// </summary>
 /// <remarks>
@@ -14,22 +14,23 @@ public interface IHashService
 {
     // === CLIENT METHODS === /* */
     /// <summary>
-    /// Generates a hash package using the current target hashing strategy and the target pepper version. 
+    /// Generates a hash package using the current target hashing strategy and the target pepper version.
     /// This is the primary method for protecting new passwords or sensitive data.
     /// </summary>
     /// <param name="plainText">The raw data to be hashed.</param>
-    /// <returns>A snapshot containing the resulting hash package and the specific strategy/key versions used.</returns>
-    HashResultSnapshot Hash(string plainText);
+    /// <returns>The hash package (header + salt + hash) as a Base64 string, ready to be stored.</returns>
+    string Hash(string plainText);
 
     /// <summary>
-    /// Verifies a plain text string against a hashed package. 
-    /// The service automatically resolves the strategy and pepper version from the package's header, 
+    /// Verifies a plain text string against a stored hash package.
+    /// The service automatically resolves the strategy and pepper version from the package's header,
     /// allowing for seamless verification of legacy hashes.
+    /// Example: <c>var (isMatch, requiresRotation) = hashing.Verify(password, storedHash);</c>
     /// </summary>
     /// <param name="plainText">The raw data to verify.</param>
     /// <param name="storedHash">The hash package (including header) stored in the database.</param>
-    /// <returns>A result indicating if the match was successful and if the hash should be updated to a newer target.</returns>
-    VerifyHashResultSnapshot Verify(string plainText, string storedHash);
+    /// <returns>Whether the plain text matches and whether the hash should be replaced with a new one from <see cref="Hash"/>.</returns>
+    VerifyResult Verify(string plainText, string storedHash);
 
     /// <summary>
     /// Checks whether a stored hash package was produced with an outdated strategy or pepper version, without the plain text.

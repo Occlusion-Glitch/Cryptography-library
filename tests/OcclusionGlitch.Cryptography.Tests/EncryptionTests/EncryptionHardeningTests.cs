@@ -30,7 +30,7 @@ public class EncryptionHardeningTests
     {
         // Provider returns identical key material for every version, so only the header binding can detect the change
         var service = Encryption(SameKeyForAllVersions(), strategyId);
-        var package = Convert.FromBase64String(service.Encrypt("data", "ctx").FullCipher);
+        var package = Convert.FromBase64String(service.Encrypt("data", "ctx"));
 
         package[2] ^= 0x01; // key version 1 -> 0
         var tampered = Convert.ToBase64String(package);
@@ -44,7 +44,7 @@ public class EncryptionHardeningTests
     public void WhitespaceAssociatedData_IsAuthenticated_NotIgnored()
     {
         var service = Encryption(SameKeyForAllVersions());
-        var cipher = service.Encrypt("data", "   ").FullCipher;
+        var cipher = service.Encrypt("data", "   ");
 
         Assert.Throws<GlitchCryptException>(() => service.Decrypt(cipher));
         Assert.Throws<GlitchCryptException>(() => service.Decrypt(cipher, " "));
@@ -56,16 +56,16 @@ public class EncryptionHardeningTests
     {
         var service = Encryption(SameKeyForAllVersions());
 
-        Assert.Equal("data", service.Decrypt(service.Encrypt("data", "").FullCipher).PlainText);
-        Assert.Equal("data", service.Decrypt(service.Encrypt("data").FullCipher, "").PlainText);
+        Assert.Equal("data", service.Decrypt(service.Encrypt("data", "")).PlainText);
+        Assert.Equal("data", service.Decrypt(service.Encrypt("data"), "").PlainText);
     }
     /* */
 
-    // === HEADER IN RESULTS === /* */
+    // === WRAPPED INPUT === /* */
     [Fact]
-    public void ResultHeaders_AreBuiltFromDecodedBytes_WhenInputContainsWhitespace()
+    public void WrappedBase64Input_IsAccepted()
     {
-        // Base64 decoding ignores whitespace, so a line-wrapped package is valid; its header must still be correct
+        // Base64 decoding ignores whitespace, so a line-wrapped package (e.g. from a config file or e-mail) is still valid
         static string Wrap(string base64) => base64[..2] + " \r\n" + base64[2..];
         var keyProvider = SameKeyForAllVersions();
         keyProvider.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Returns(() => Enumerable.Repeat((byte)0x24, 32).ToArray());
@@ -73,11 +73,35 @@ public class EncryptionHardeningTests
 
         var encryption = new EncryptionService(options, keyProvider.Object);
         var encrypted = encryption.Encrypt("data");
-        Assert.Equal(encrypted.Header, encryption.Decrypt(Wrap(encrypted.FullCipher)).Header);
+        Assert.Equal("data", encryption.Decrypt(Wrap(encrypted)).PlainText);
 
         var hash = new HashService(options, keyProvider.Object);
         var hashed = hash.Hash("password");
-        Assert.Equal(hashed.Header, hash.Verify("password", Wrap(hashed.FullHash)).Header);
+        Assert.True(hash.Verify("password", Wrap(hashed)).IsMatch);
+    }
+    /* */
+
+    // === RESULTS === /* */
+    [Fact]
+    public void DecryptResult_SupportsDeconstruction()
+    {
+        var service = Encryption(SameKeyForAllVersions());
+
+        var (plainText, requiresRotation) = service.Decrypt(service.Encrypt("secret"));
+
+        Assert.Equal("secret", plainText);
+        Assert.False(requiresRotation);
+    }
+
+    [Fact]
+    public void DecryptResult_ToString_DoesNotLeakPlainText()
+    {
+        var service = Encryption(SameKeyForAllVersions());
+
+        var text = service.Decrypt(service.Encrypt("top-secret-value")).ToString();
+
+        Assert.DoesNotContain("top-secret-value", text);
+        Assert.Contains("RequiresRotation = False", text);
     }
     /* */
 
@@ -95,7 +119,7 @@ public class EncryptionHardeningTests
     [Fact]
     public void Decrypt_Fails_WhenKeyProviderReturnsEmptyKey()
     {
-        var cipher = Encryption(SameKeyForAllVersions()).Encrypt("data").FullCipher;
+        var cipher = Encryption(SameKeyForAllVersions()).Encrypt("data");
         var empty = new Mock<IKeyProvider>();
         empty.Setup(k => k.GetEncryptionKey(It.IsAny<ushort>())).Returns(Array.Empty<byte>());
 

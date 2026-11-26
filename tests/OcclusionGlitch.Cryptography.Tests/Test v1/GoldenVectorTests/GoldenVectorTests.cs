@@ -52,8 +52,8 @@ public class GoldenVectorTests
             Microsoft.Extensions.Options.Options.Create(Options(o => { o.TargetBlindIndexStrategyId = strategyId; o.TargetPepperKeyVersion = pepperVersion; })),
             new FixedKeyProvider());
 
-        Assert.Equal(expected, service.CreateIndex(text, normalize).FullBlindIndex);
-        Assert.Equal(expected, service.CreateSearchIndices(text, normalize).TargetBlindIndex.FullBlindIndex);
+        Assert.Equal(expected, service.CreateIndex(text, normalize));
+        Assert.Equal(expected, service.CreateSearchIndices(text, normalize)[0]);
     }
     /* */
 

@@ -2,7 +2,7 @@
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
-using OcclusionGlitch.Cryptography.Contracts.Snapshots;
+using OcclusionGlitch.Cryptography.Contracts.Results;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.Enums;
@@ -36,7 +36,7 @@ public class EncryptionService(
     /* */
 
     // === CLIENT METHODS === /* */
-    public EncryptResultSnapshot Encrypt(string plainText, string? associatedData = null)
+    public string Encrypt(string plainText, string? associatedData = null)
     {
         // Check if the plain text is valid
         if (string.IsNullOrEmpty(plainText)) throw new GlitchCryptException("Plain text cannot be null or empty.");
@@ -75,8 +75,7 @@ public class EncryptionService(
                 engine.Encrypt(nonce, dataBytes, cipherBytes, tag, aad);
 
             // Formatting result
-            var fullCipher = Convert.ToBase64String(finalPackage);
-            return new EncryptResultSnapshot(fullCipher, PackageHeader.GetBase64Header(finalPackage));
+            return Convert.ToBase64String(finalPackage);
         }
         finally
         {
@@ -85,7 +84,7 @@ public class EncryptionService(
             CryptographicOperations.ZeroMemory(dataBytes);
         }
     }
-    public DecryptResultSnapshot Decrypt(string cipherText, string? associatedData = null)
+    public DecryptResult Decrypt(string cipherText, string? associatedData = null)
     {
         var (package, strategyId, keyVersion, settings) = ParsePackage(cipherText);
 
@@ -116,7 +115,7 @@ public class EncryptionService(
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);
-            return new DecryptResultSnapshot(plainText, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(package));
+            return new DecryptResult(plainText, IsRotationRequired(strategyId, keyVersion));
         }
         catch (AuthenticationTagMismatchException)
         {

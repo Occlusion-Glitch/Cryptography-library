@@ -108,10 +108,17 @@ public class BlindIndexService(
     }
     private byte[] GetPepperHashKey(ushort keyVersion)
     {
-        byte[] pepperBytes = keyProvider.GetPepperKey(keyVersion);
+        byte[]? pepperBytes;
+        try { pepperBytes = keyProvider.GetPepperKey(keyVersion); }
+        catch (Exception ex) when (ex is not GlitchCryptException)
+        {
+            throw new GlitchCryptException($"Key provider failed to return the pepper key version {keyVersion}.", ex);
+        }
+
+        if (pepperBytes is null || pepperBytes.Length == 0)
+            throw new GlitchCryptException($"Key provider returned an empty pepper key for version {keyVersion}.");
         try
         {
-            if (pepperBytes.Length == 0) throw new GlitchCryptException("Hash key cannot be empty.");
             // Derive a blind-index-specific sub-key so the pepper is never reused verbatim across features
             return PepperKeyDerivation.DeriveSubKey(pepperBytes, PepperKeyDerivation.BlindIndexPurpose);
         }

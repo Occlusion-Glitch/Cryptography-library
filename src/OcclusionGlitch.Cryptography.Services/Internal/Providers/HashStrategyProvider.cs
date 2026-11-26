@@ -38,6 +38,9 @@ internal static class HashStrategyProvider
     /* */
 
     // === CLIENT METHODS === /* */
+    /// <summary>Determines whether a strategy with the specified identifier is registered.</summary>
+    public static bool IsSupported(byte strategyId) => _strategysCache.ContainsKey(strategyId);
+
     /// <summary>
     /// Retrieves the hashing strategy associated with the specified strategy identifier.
     /// </summary>

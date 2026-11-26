@@ -14,12 +14,19 @@ using System.Text;
 
 namespace OcclusionGlitch.Cryptography.Services;
 
+/// <remarks>
+/// The package header is cryptographically bound to the ciphertext in two ways:
+/// it is part of the HKDF <c>info</c> (each strategy/key version derives a distinct key) and it prefixes the AEAD associated data
+/// (any change to the header fails tag verification).
+/// </remarks>
 public class CryptService(
     IOptions<GlitchCryptOptions> options,
     IKeyProvider keyProvider
     ) : ICryptService
 {
     // === PRIVATE PROPERTIES === /* */
+    /// <summary>HKDF info label; the package header is appended to it for every derivation.</summary>
+    private static readonly byte[] _kdfInfoLabel = Encoding.ASCII.GetBytes("OcclusionGlitch.Cryptography/crypt/v1");
     private readonly GlitchCryptOptions _options = options.Value;
     /* */
 
@@ -27,56 +34,42 @@ public class CryptService(
     public CryptResultSnapshot EncryptTarget(string plainText, string? associatedData = null)
     {
         // Check if the plain text is valid
-        if (string.IsNullOrEmpty(plainText)) throw new GlitchCryptException("Plain text cannot be empty.");
-
-        // Check if the key provider is available and can provide a key
-        byte[] keyBytes = keyProvider.GetCryptKey(_options.TargetCryptKeyVersion);
-        if (keyBytes.Length == 0) throw new GlitchCryptException("Key provider returned an empty key.");
+        if (string.IsNullOrEmpty(plainText)) throw new GlitchCryptException("Plain text cannot be null or empty.");
 
         // Get current settings
         var settings = CryptStrategyProvider.GetStrategy(_options.TargetCryptStrategyId);
-
-        // Encrypt the plain text
         byte[] dataBytes = Encoding.UTF8.GetBytes(plainText);
 
-        // Generate random salt, nonce, and tag
-        byte[] salt = RandomNumberGenerator.GetBytes(settings.SaltSize);
-        byte[] nonce = RandomNumberGenerator.GetBytes(settings.NonceSize);
-        byte[] tag = new byte[settings.TagSize];
-        var cipherTextLength = GetCipherTextLength(dataBytes.Length, settings.EngineType);
-        byte[] cipherText = new byte[cipherTextLength];
+        // Allocate the final package and lay it out: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
+        byte[] finalPackage = new byte[GetMinPackageLength(settings) + GetCipherTextLength(dataBytes.Length, settings.EngineType)];
+        Span<byte> pack = finalPackage;
+        PackageHeader.Write(pack, _options.TargetCryptStrategyId, _options.TargetCryptKeyVersion);
 
-        // Derive the encryption key using HKDF
+        int offset = PackageHeader.Size;
+        Span<byte> header = pack.Slice(0, PackageHeader.Size);
+        Span<byte> salt = pack.Slice(offset, settings.SaltSize);
+        offset += settings.SaltSize;
+        Span<byte> nonce = pack.Slice(offset, settings.NonceSize);
+        offset += settings.NonceSize;
+        Span<byte> tag = pack.Slice(offset, settings.TagSize);
+        offset += settings.TagSize;
+        Span<byte> cipherText = pack.Slice(offset);
+
+        // Generate random salt and nonce directly into the package
+        RandomNumberGenerator.Fill(salt);
+        RandomNumberGenerator.Fill(nonce);
+
+        byte[]? keyBytes = null;
         Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
-            HKDF.DeriveKey(settings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
+            // Derive the encryption key (bound to the header) and encrypt directly into the package
+            keyBytes = GetCryptKey(_options.TargetCryptKeyVersion);
+            DeriveKey(settings, keyBytes, salt, header, derivedKey);
 
-            // Encrypt the data using the strategy's AEAD engine
+            byte[] aad = BuildAssociatedData(header, associatedData);
             using (ICryptEngine engine = CryptEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
-            {
-                if (!string.IsNullOrWhiteSpace(associatedData))
-                {
-                    var adBytes = Encoding.UTF8.GetBytes(associatedData);
-                    engine.Encrypt(nonce, dataBytes, cipherText, tag, adBytes);
-                }
-                else
-                    engine.Encrypt(nonce, dataBytes, cipherText, tag);
-            }
-
-            // Package the final result: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
-            byte[] finalPackage = new byte[GetMinPackageLength(settings) + cipherTextLength];
-            Span<byte> pack = finalPackage;
-            PackageHeader.Write(pack, _options.TargetCryptStrategyId, _options.TargetCryptKeyVersion);
-
-            int offset = PackageHeader.Size;
-            salt.CopyTo(pack.Slice(offset, settings.SaltSize));
-            offset += settings.SaltSize;
-            nonce.CopyTo(pack.Slice(offset, settings.NonceSize));
-            offset += settings.NonceSize;
-            tag.CopyTo(pack.Slice(offset, settings.TagSize));
-            offset += settings.TagSize;
-            cipherText.CopyTo(pack.Slice(offset, cipherText.Length));
+                engine.Encrypt(nonce, dataBytes, cipherText, tag, aad);
 
             // Formatting result
             var fullCipher = Convert.ToBase64String(finalPackage);
@@ -84,45 +77,42 @@ public class CryptService(
         }
         finally
         {
+            // Clear sensitive data from memory
             CryptographicOperations.ZeroMemory(derivedKey);
-            CryptographicOperations.ZeroMemory(keyBytes);
+            CryptographicOperations.ZeroMemory(dataBytes);
+            if (keyBytes != null) CryptographicOperations.ZeroMemory(keyBytes);
         }
     }
     public DecryptResultSnapshot Decrypt(string inputCipherText, string? associatedData = null)
     {
         var (package, strategyId, keyVersion, settings) = ParsePackage(inputCipherText);
 
+        // Unpack the data: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
+        int offset = PackageHeader.Size;
+        ReadOnlySpan<byte> pack = package;
+        ReadOnlySpan<byte> header = pack.Slice(0, PackageHeader.Size);
+        ReadOnlySpan<byte> salt = pack.Slice(offset, settings.SaltSize);
+        offset += settings.SaltSize;
+        ReadOnlySpan<byte> nonce = pack.Slice(offset, settings.NonceSize);
+        offset += settings.NonceSize;
+        ReadOnlySpan<byte> tag = pack.Slice(offset, settings.TagSize);
+        offset += settings.TagSize;
+        ReadOnlySpan<byte> cipherText = pack.Slice(offset);
+
         byte[]? keyBytes = null;
         byte[]? decryptedData = null;
         Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
-            // Unpack the data: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
-            int offset = PackageHeader.Size;
-            ReadOnlySpan<byte> pack = package;
-            ReadOnlySpan<byte> salt = pack.Slice(offset, settings.SaltSize);
-            offset += settings.SaltSize;
-            ReadOnlySpan<byte> nonce = pack.Slice(offset, settings.NonceSize);
-            offset += settings.NonceSize;
-            ReadOnlySpan<byte> tag = pack.Slice(offset, settings.TagSize);
-            offset += settings.TagSize;
-            ReadOnlySpan<byte> cipherText = pack.Slice(offset);
+            // Derive the decryption key (bound to the header)
+            keyBytes = GetCryptKey(keyVersion);
+            DeriveKey(settings, keyBytes, salt, header, derivedKey);
 
-            // Derive the decryption key using HKDF
-            keyBytes = keyProvider.GetCryptKey(keyVersion);
-            HKDF.DeriveKey(settings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
-
-            // Decrypt and verify the authentication tag (throws on tampering)
+            // Decrypt and verify the authentication tag (throws on tampering of header, payload or associated data)
             decryptedData = new byte[cipherText.Length];
+            byte[] aad = BuildAssociatedData(header, associatedData);
             using (ICryptEngine engine = CryptEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
-            {
-                if (!string.IsNullOrWhiteSpace(associatedData))
-                {
-                    byte[] adBytes = Encoding.UTF8.GetBytes(associatedData);
-                    engine.Decrypt(nonce, cipherText, decryptedData, tag, adBytes);
-                }
-                else engine.Decrypt(nonce, cipherText, decryptedData, tag);
-            }
+                engine.Decrypt(nonce, cipherText, decryptedData, tag, aad);
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);
@@ -134,6 +124,7 @@ public class CryptService(
         }
         finally
         {
+            // Clear sensitive data from memory
             CryptographicOperations.ZeroMemory(derivedKey);
             if (decryptedData != null) CryptographicOperations.ZeroMemory(decryptedData);
             if (keyBytes != null) CryptographicOperations.ZeroMemory(keyBytes);
@@ -163,6 +154,39 @@ public class CryptService(
     }
     private bool IsRotationRequired(byte strategyId, ushort keyVersion)
         => strategyId != _options.TargetCryptStrategyId || keyVersion != _options.TargetCryptKeyVersion;
+    private byte[] GetCryptKey(ushort keyVersion)
+    {
+        byte[]? keyBytes;
+        try { keyBytes = keyProvider.GetCryptKey(keyVersion); }
+        catch (Exception ex) when (ex is not GlitchCryptException)
+        {
+            throw new GlitchCryptException($"Key provider failed to return the crypt key version {keyVersion}.", ex);
+        }
+
+        if (keyBytes is null || keyBytes.Length == 0)
+            throw new GlitchCryptException($"Key provider returned an empty crypt key for version {keyVersion}.");
+        return keyBytes;
+    }
+    /// <summary>Derives the AEAD key with HKDF. <c>info</c> = label || header, so every strategy/key version gets a distinct key.</summary>
+    private static void DeriveKey(CryptStrategySnapshot settings, ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> header, Span<byte> derivedKey)
+    {
+        Span<byte> info = stackalloc byte[_kdfInfoLabel.Length + PackageHeader.Size];
+        _kdfInfoLabel.CopyTo(info);
+        header.CopyTo(info.Slice(_kdfInfoLabel.Length));
+        HKDF.DeriveKey(settings.KdfHashAlgorithm, masterKey, derivedKey, salt, info);
+    }
+    /// <summary>
+    /// Builds the AEAD associated data: header || UTF-8(associatedData). The header has a fixed length, so the encoding is unambiguous.
+    /// <c>null</c> and an empty string are equivalent; any other value (including whitespace) is authenticated as-is.
+    /// </summary>
+    private static byte[] BuildAssociatedData(ReadOnlySpan<byte> header, string? associatedData)
+    {
+        int userLength = associatedData is null ? 0 : Encoding.UTF8.GetByteCount(associatedData);
+        byte[] aad = new byte[PackageHeader.Size + userLength];
+        header.CopyTo(aad);
+        if (userLength > 0) Encoding.UTF8.GetBytes(associatedData, aad.AsSpan(PackageHeader.Size));
+        return aad;
+    }
     // Format of the package: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
     private static int GetMinPackageLength(CryptStrategySnapshot settings)
         => PackageHeader.Size + settings.SaltSize + settings.NonceSize + settings.TagSize;

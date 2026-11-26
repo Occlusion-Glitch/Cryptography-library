@@ -6,6 +6,7 @@ using OcclusionGlitch.Cryptography.Contracts.Snapshots;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.Enums;
+using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
@@ -59,13 +60,11 @@ public class CryptService(
         RandomNumberGenerator.Fill(salt);
         RandomNumberGenerator.Fill(nonce);
 
-        byte[]? keyBytes = null;
         Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
             // Derive the encryption key (bound to the header) and encrypt directly into the package
-            keyBytes = GetCryptKey(_options.TargetCryptKeyVersion);
-            DeriveKey(settings, keyBytes, salt, header, derivedKey);
+            DeriveKey(settings, keyProvider.GetRequiredCryptKey(_options.TargetCryptKeyVersion), salt, header, derivedKey);
 
             byte[] aad = BuildAssociatedData(header, associatedData);
             using (ICryptEngine engine = CryptEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
@@ -77,10 +76,9 @@ public class CryptService(
         }
         finally
         {
-            // Clear sensitive data from memory
+            // Clear our own sensitive buffers (the provider's key array is never touched)
             CryptographicOperations.ZeroMemory(derivedKey);
             CryptographicOperations.ZeroMemory(dataBytes);
-            if (keyBytes != null) CryptographicOperations.ZeroMemory(keyBytes);
         }
     }
     public DecryptResultSnapshot Decrypt(string inputCipherText, string? associatedData = null)
@@ -99,14 +97,12 @@ public class CryptService(
         offset += settings.TagSize;
         ReadOnlySpan<byte> cipherText = pack.Slice(offset);
 
-        byte[]? keyBytes = null;
         byte[]? decryptedData = null;
         Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
             // Derive the decryption key (bound to the header)
-            keyBytes = GetCryptKey(keyVersion);
-            DeriveKey(settings, keyBytes, salt, header, derivedKey);
+            DeriveKey(settings, keyProvider.GetRequiredCryptKey(keyVersion), salt, header, derivedKey);
 
             // Decrypt and verify the authentication tag (throws on tampering of header, payload or associated data)
             decryptedData = new byte[cipherText.Length];
@@ -124,10 +120,9 @@ public class CryptService(
         }
         finally
         {
-            // Clear sensitive data from memory
+            // Clear our own sensitive buffers (the provider's key array is never touched)
             CryptographicOperations.ZeroMemory(derivedKey);
             if (decryptedData != null) CryptographicOperations.ZeroMemory(decryptedData);
-            if (keyBytes != null) CryptographicOperations.ZeroMemory(keyBytes);
         }
     }
     public bool RequiresRotation(string cipherText)
@@ -154,19 +149,6 @@ public class CryptService(
     }
     private bool IsRotationRequired(byte strategyId, ushort keyVersion)
         => strategyId != _options.TargetCryptStrategyId || keyVersion != _options.TargetCryptKeyVersion;
-    private byte[] GetCryptKey(ushort keyVersion)
-    {
-        byte[]? keyBytes;
-        try { keyBytes = keyProvider.GetCryptKey(keyVersion); }
-        catch (Exception ex) when (ex is not GlitchCryptException)
-        {
-            throw new GlitchCryptException($"Key provider failed to return the crypt key version {keyVersion}.", ex);
-        }
-
-        if (keyBytes is null || keyBytes.Length == 0)
-            throw new GlitchCryptException($"Key provider returned an empty crypt key for version {keyVersion}.");
-        return keyBytes;
-    }
     /// <summary>Derives the AEAD key with HKDF. <c>info</c> = label || header, so every strategy/key version gets a distinct key.</summary>
     private static void DeriveKey(CryptStrategySnapshot settings, ReadOnlySpan<byte> masterKey, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> header, Span<byte> derivedKey)
     {

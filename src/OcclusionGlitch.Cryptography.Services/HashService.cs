@@ -29,9 +29,9 @@ public class HashService(
 
         // Get the current settings based on the version specified in options
         var settings = HashStrategyProvider.GetStrategy(_options.TargetHashStrategyId);
-        byte[] pepperBytes = GetPepperHashKey(_options.TargetPepperKeyVersion);
+        byte[] pepperSubKey = GetPepperHashKey(_options.TargetPepperKeyVersion);
         byte[] salt = RandomNumberGenerator.GetBytes(settings.SaltSize);
-        byte[] keyedInput = PrepareInput(plainText, pepperBytes);
+        byte[] keyedInput = PrepareInput(plainText, pepperSubKey);
 
         Span<byte> hashBuffer = stackalloc byte[settings.HashSize];
         try
@@ -54,7 +54,7 @@ public class HashService(
         {
             // Clear sensitive data from memory
             CryptographicOperations.ZeroMemory(keyedInput);
-            CryptographicOperations.ZeroMemory(pepperBytes);
+            CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
     public VerifyHashResultSnapshot VerifyHash(string plainText, string hashedPackage)
@@ -63,12 +63,12 @@ public class HashService(
         var (package, strategyId, keyVersion, settings) = ParsePackage(hashedPackage);
 
         // Pepper key retrieval based on the key version from the package
-        byte[] pepperBytes = GetPepperHashKey(keyVersion);
+        byte[] pepperSubKey = GetPepperHashKey(keyVersion);
 
         // Unpack the salt and original hash from the package
         ReadOnlySpan<byte> salt = package.AsSpan(PackageHeader.Size, settings.SaltSize);
         ReadOnlySpan<byte> originalHash = package.AsSpan(PackageHeader.Size + settings.SaltSize);
-        byte[] keyedInput = PrepareInput(plainText, pepperBytes);
+        byte[] keyedInput = PrepareInput(plainText, pepperSubKey);
 
         // Compute the hash using the same settings, salt, and pepper
         Span<byte> computedHash = stackalloc byte[settings.HashSize];
@@ -86,7 +86,7 @@ public class HashService(
         {
             // Clear sensitive data from memory
             CryptographicOperations.ZeroMemory(keyedInput);
-            CryptographicOperations.ZeroMemory(pepperBytes);
+            CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
     public bool RequiresRotation(string hashedPackage)
@@ -119,24 +119,10 @@ public class HashService(
         if (string.IsNullOrEmpty(plainText))
             throw new GlitchCryptException("Plain text cannot be null or empty.");
     }
+    // Derive a hash-specific sub-key so the pepper is never reused verbatim across features.
+    // The provider's array is only read; the returned sub-key is owned (and wiped) by the caller.
     private byte[] GetPepperHashKey(ushort keyVersion)
-    {
-        byte[]? pepperBytes;
-        try { pepperBytes = keyProvider.GetPepperKey(keyVersion); }
-        catch (Exception ex) when (ex is not GlitchCryptException)
-        {
-            throw new GlitchCryptException($"Key provider failed to return the pepper key version {keyVersion}.", ex);
-        }
-
-        if (pepperBytes is null || pepperBytes.Length == 0)
-            throw new GlitchCryptException($"Key provider returned an empty pepper key for version {keyVersion}.");
-        try
-        {
-            // Derive a hash-specific sub-key so the pepper is never reused verbatim across features
-            return PepperKeyDerivation.DeriveSubKey(pepperBytes, PepperKeyDerivation.HashPurpose);
-        }
-        finally { CryptographicOperations.ZeroMemory(pepperBytes); }
-    }
+        => PepperKeyDerivation.DeriveSubKey(keyProvider.GetRequiredPepperKey(keyVersion), PepperKeyDerivation.HashPurpose);
     private byte[] PrepareInput(string plainText, byte[] pepper)
     {
         string normalizedText = plainText.Normalize(NormalizationForm.FormC);

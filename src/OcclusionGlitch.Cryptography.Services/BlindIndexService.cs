@@ -63,8 +63,8 @@ public class BlindIndexService(
         var strategy = BlindIndexStrategyProvider.GetStrategy(strategyId);
 
         // Get the pepper sub-key for the requested version and compute the keyed hash
-        byte[] pepperBytes = GetPepperHashKey(pepperKeyVersion);
-        byte[] keyedInput = PrepareInput(plainText, pepperBytes, strategy);
+        byte[] pepperSubKey = GetPepperHashKey(pepperKeyVersion);
+        byte[] keyedInput = PrepareInput(plainText, pepperSubKey, strategy);
 
         try
         {
@@ -81,7 +81,7 @@ public class BlindIndexService(
         {
             // Clear sensitive data from memory
             CryptographicOperations.ZeroMemory(keyedInput);
-            CryptographicOperations.ZeroMemory(pepperBytes);
+            CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
     private (byte[] Package, byte StrategyId, ushort KeyVersion, BlindIndexStrategySnapshot Settings) ParsePackage(string fullBlindIndex)
@@ -106,24 +106,10 @@ public class BlindIndexService(
         if (string.IsNullOrWhiteSpace(plainText))
             throw new GlitchCryptException("Plain text cannot be null, empty or whitespace.");
     }
+    // Derive a blind-index-specific sub-key so the pepper is never reused verbatim across features.
+    // The provider's array is only read; the returned sub-key is owned (and wiped) by the caller.
     private byte[] GetPepperHashKey(ushort keyVersion)
-    {
-        byte[]? pepperBytes;
-        try { pepperBytes = keyProvider.GetPepperKey(keyVersion); }
-        catch (Exception ex) when (ex is not GlitchCryptException)
-        {
-            throw new GlitchCryptException($"Key provider failed to return the pepper key version {keyVersion}.", ex);
-        }
-
-        if (pepperBytes is null || pepperBytes.Length == 0)
-            throw new GlitchCryptException($"Key provider returned an empty pepper key for version {keyVersion}.");
-        try
-        {
-            // Derive a blind-index-specific sub-key so the pepper is never reused verbatim across features
-            return PepperKeyDerivation.DeriveSubKey(pepperBytes, PepperKeyDerivation.BlindIndexPurpose);
-        }
-        finally { CryptographicOperations.ZeroMemory(pepperBytes); }
-    }
+        => PepperKeyDerivation.DeriveSubKey(keyProvider.GetRequiredPepperKey(keyVersion), PepperKeyDerivation.BlindIndexPurpose);
     private byte[] PrepareInput(string plainText, byte[] pepper, BlindIndexStrategySnapshot settings)
     {
         // Normalize the plain text to ensure consistent hashing (e.g., NFC normalization)

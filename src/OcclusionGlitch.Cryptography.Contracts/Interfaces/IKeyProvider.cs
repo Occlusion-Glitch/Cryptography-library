@@ -5,6 +5,10 @@
 /// Acts as the bridge between the key storage (Key Management) and the encryption/hashing engines.
 /// Which versions are active or legacy is decided by <c>GlitchCryptOptions</c>, not by the provider.
 /// </summary>
+/// <remarks>
+/// Returned arrays remain owned by the provider: the library only reads them and never modifies or wipes them,
+/// so implementations may safely return cached arrays. Wiping keys on shutdown is the provider's responsibility.
+/// </remarks>
 public interface IKeyProvider
 {
     // === CLIENT METHODS === /* */

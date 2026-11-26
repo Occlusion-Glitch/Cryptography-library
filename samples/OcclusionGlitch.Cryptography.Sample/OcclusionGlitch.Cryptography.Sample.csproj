@@ -8,9 +8,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\OcclusionGlitch.Cryptography.Contracts\OcclusionGlitch.Cryptography.Contracts.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A consuming application only needs the Kernel project (Contracts and Services come transitively) -->
     <ProjectReference Include="..\..\src\OcclusionGlitch.Cryptography.Kernel\OcclusionGlitch.Cryptography.Kernel.csproj" />
-    <ProjectReference Include="..\..\src\OcclusionGlitch.Cryptography.Services\OcclusionGlitch.Cryptography.Services.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

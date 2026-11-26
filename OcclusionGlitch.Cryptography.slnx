@@ -4,8 +4,10 @@
     <Project Path="src/OcclusionGlitch.Cryptography.Kernel/OcclusionGlitch.Cryptography.Kernel.csproj" />
     <Project Path="src/OcclusionGlitch.Cryptography.Services/OcclusionGlitch.Cryptography.Services.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/OcclusionGlitch.Cryptography.Sample/OcclusionGlitch.Cryptography.Sample.csproj" />
+  </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/OcclusionGlitch.Cryptography.TestApp/OcclusionGlitch.Cryptography.TestApp.csproj" />
     <Project Path="tests/OcclusionGlitch.Cryptography.Tests/OcclusionGlitch.Cryptography.Tests.csproj" />
   </Folder>
 </Solution>

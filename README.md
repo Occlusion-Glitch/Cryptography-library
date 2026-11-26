@@ -236,3 +236,20 @@ dotnet build
 dotnet test
 dotnet pack -c Release -o artifacts   # optional: -p:Version=1.2.3
 ```
+
+Every push to `master` and every pull request is built, tested and pack-validated by the [CI workflow](.github/workflows/ci.yml).
+
+## Releasing
+
+Push a version tag; the [Publish workflow](.github/workflows/publish.yml) builds, tests and publishes all three packages to GitHub Packages with the version from the tag:
+
+```shell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Pre-release tags such as `v1.1.0-preview.1` work too. Follow semantic versioning: a breaking API change means a new major version. Changing a stored format is never done in place — it always gets a new strategy ID.
+
+## License
+
+[MIT](LICENSE)

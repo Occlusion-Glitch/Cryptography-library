@@ -1,4 +1,5 @@
 ﻿using OcclusionGlitch.Cryptography.Contracts.Results;
+using System.Diagnostics.CodeAnalysis;
 
 namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 
@@ -34,11 +35,11 @@ public interface IEncryptionService
     /// Example: <c>if (encryption.TryDecrypt(cipherText, out var result, userId)) { ... }</c>
     /// </summary>
     /// <param name="cipherText">The full encrypted package (including header and cryptographic payload).</param>
-    /// <param name="result">The decrypted plain text and rotation flag when the method returns <c>true</c>; <c>default</c> otherwise.</param>
+    /// <param name="result">The decrypted plain text and rotation flag when the method returns <c>true</c>; <c>null</c> otherwise (the compiler warns if it is used without checking).</param>
     /// <param name="associatedData">Optional additional data to be authenticated; must match the value used in <see cref="Encrypt"/>.</param>
     /// <returns><c>true</c> if the package was decrypted and authenticated; otherwise <c>false</c>.</returns>
     /// <exception cref="Exceptions.GlitchCryptException">Still thrown for infrastructure failures, e.g. when the key provider cannot supply the key or the cipher is not supported on this platform.</exception>
-    bool TryDecrypt(string cipherText, out DecryptResult result, string? associatedData = null);
+    bool TryDecrypt(string cipherText, [NotNullWhen(true)] out DecryptResult? result, string? associatedData = null);
 
     /// <summary>
     /// Checks whether a stored cipher package was produced with an outdated strategy or key version, without decrypting it.

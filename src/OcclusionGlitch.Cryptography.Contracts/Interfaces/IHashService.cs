@@ -1,4 +1,5 @@
 ﻿using OcclusionGlitch.Cryptography.Contracts.Results;
+using System.Diagnostics.CodeAnalysis;
 
 namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 
@@ -40,10 +41,10 @@ public interface IHashService
     /// </summary>
     /// <param name="plainText">The raw data to verify.</param>
     /// <param name="storedHash">The hash package (including header) stored in the database.</param>
-    /// <param name="result">The verification result when the method returns <c>true</c>; <c>default</c> otherwise.</param>
+    /// <param name="result">The verification result when the method returns <c>true</c>; <c>null</c> otherwise (the compiler warns if it is used without checking).</param>
     /// <returns><c>true</c> if verification was performed (check <see cref="VerifyResult.IsMatch"/>); <c>false</c> if the input could not be verified.</returns>
     /// <exception cref="Exceptions.GlitchCryptException">Still thrown for infrastructure failures, e.g. when the key provider cannot supply the pepper.</exception>
-    bool TryVerify(string plainText, string storedHash, out VerifyResult result);
+    bool TryVerify(string plainText, string storedHash, [NotNullWhen(true)] out VerifyResult? result);
 
     /// <summary>
     /// Checks whether a stored hash package was produced with an outdated strategy or pepper version, without the plain text.

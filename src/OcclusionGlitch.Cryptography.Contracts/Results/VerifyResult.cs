@@ -8,4 +8,4 @@
 /// <c>true</c> if the stored hash was produced with an outdated strategy or pepper version.
 /// When <see cref="IsMatch"/> is also <c>true</c>, re-hash the plain text with <c>Hash</c> and store the new value.
 /// </param>
-public readonly record struct VerifyResult(bool IsMatch, bool RequiresRotation);
+public sealed record VerifyResult(bool IsMatch, bool RequiresRotation);

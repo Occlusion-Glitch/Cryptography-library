@@ -105,7 +105,7 @@ public class EncryptionServiceTests
         var service = Service();
 
         Assert.False(service.TryDecrypt(service.Encrypt("data", "ctx"), out var result, "other"));
-        Assert.Equal(default, result);
+        Assert.Null(result);
     }
 
     [Fact]

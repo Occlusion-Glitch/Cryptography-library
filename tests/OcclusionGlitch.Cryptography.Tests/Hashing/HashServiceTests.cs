@@ -58,7 +58,7 @@ public class HashServiceTests
     public void TryVerify_ReturnsFalse_WhenStoredHashIsMalformed(string? storedHash)
     {
         Assert.False(Service().TryVerify("password", storedHash!, out var result));
-        Assert.Equal(default, result);
+        Assert.Null(result);
     }
 
     [Theory]

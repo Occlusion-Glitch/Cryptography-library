@@ -10,6 +10,7 @@ using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -90,9 +91,9 @@ public class EncryptionService(
             throw new GlitchCryptException("Decryption failed due to authentication tag mismatch. Data may be corrupted or tampered with.");
         return result;
     }
-    public bool TryDecrypt(string cipherText, out DecryptResult result, string? associatedData = null)
+    public bool TryDecrypt(string cipherText, [NotNullWhen(true)] out DecryptResult? result, string? associatedData = null)
     {
-        result = default;
+        result = null;
         // Key provider and platform failures still throw: they are infrastructure errors, not a property of the stored package
         return TryParsePackage(cipherText, out var parsed) && TryDecryptParsed(parsed, associatedData, out result);
     }
@@ -105,7 +106,7 @@ public class EncryptionService(
 
     // === PRIVATE METHODS === /* */
     /// <summary>Decrypts an already parsed package; returns <c>false</c> when the authentication tag does not match (tampered data or wrong associated data).</summary>
-    private bool TryDecryptParsed((byte[] Package, byte StrategyId, ushort KeyVersion, EncryptionStrategySnapshot Settings) parsed, string? associatedData, out DecryptResult result)
+    private bool TryDecryptParsed((byte[] Package, byte StrategyId, ushort KeyVersion, EncryptionStrategySnapshot Settings) parsed, string? associatedData, [NotNullWhen(true)] out DecryptResult? result)
     {
         var (package, strategyId, keyVersion, settings) = parsed;
 
@@ -141,7 +142,7 @@ public class EncryptionService(
         }
         catch (AuthenticationTagMismatchException)
         {
-            result = default;
+            result = null;
             return false;
         }
         finally

@@ -8,6 +8,7 @@ using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -65,9 +66,9 @@ public class HashService(
         ValidatePlainText(plainText);
         return VerifyParsed(plainText, ParsePackage(storedHash));
     }
-    public bool TryVerify(string plainText, string storedHash, out VerifyResult result)
+    public bool TryVerify(string plainText, string storedHash, [NotNullWhen(true)] out VerifyResult? result)
     {
-        result = default;
+        result = null;
         if (string.IsNullOrEmpty(plainText) || !TryParsePackage(storedHash, out var parsed))
             return false;
 

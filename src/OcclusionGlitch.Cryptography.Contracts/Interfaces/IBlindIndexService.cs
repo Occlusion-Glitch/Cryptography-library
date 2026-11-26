@@ -11,9 +11,11 @@ namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 /// with the same value — otherwise records will not be found. Choose it per field (e.g. keep the default for emails and names, pass <c>false</c> for case-sensitive codes or tokens).</para>
 /// <list type="bullet">
 /// <item><c>false</c>: exact match; only Unicode NFC is applied.</item>
-/// <item><c>true</c> (default): case- and whitespace-insensitive match; the text is NFKC-normalized, trimmed, whitespace runs are collapsed
-/// into a single space and it is lower-cased (e.g. <c>" User@Mail.COM "</c> and <c>"user@mail.com"</c> produce the same index).</item>
+/// <item><c>true</c> (default): case- and whitespace-insensitive match; the text is NFKC-normalized, invisible format characters
+/// (zero-width spaces, soft hyphens, BOM) are removed, it is trimmed, whitespace runs are collapsed into a single space and it is lower-cased
+/// (e.g. <c>" User@Mail.COM "</c> and <c>"user@mail.com"</c> produce the same index).</item>
 /// </list>
+/// <para>Lower-casing is not full Unicode case folding: e.g. <c>"STRASSE"</c> and <c>"straße"</c> produce different indices.</para>
 /// </remarks>
 public interface IBlindIndexService
 {

@@ -44,6 +44,8 @@ public class GoldenVectorTests
     [InlineData("привіт світ", 2, 1, false, "AgABAB9NH27CNZvECmjF52utfQ==")]   // "привіт світ"
     [InlineData("é", 2, 1, false, "AgABBLGMLvxy5fZ42xW47rGLvA==")]                                // NFD
     [InlineData("é", 2, 1, false, "AgABBLGMLvxy5fZ42xW47rGLvA==")]                                 // NFC
+    [InlineData("us​er@exam­ple.com﻿", 2, 1, true, "AgABHN1jWyxyVinnKG8jb8+ZvA==")]      // zero-width space, soft hyphen, BOM removed
+    [InlineData("​ user@example.com ‍", 2, 1, true, "AgABHN1jWyxyVinnKG8jb8+ZvA==")]          // invisible chars around whitespace
     public void BlindIndex_MatchesKnownVector(string text, byte strategyId, ushort pepperVersion, bool normalize, string expected)
     {
         var service = new BlindIndexService(
@@ -57,18 +59,24 @@ public class GoldenVectorTests
 
     // === HASH === /* */
     [Theory]
-    [InlineData(1, "AQABEBESExQVFhcYGRobHB0eH3vnG8V60uQSnDwjdsUlwT0CiM1ZDUsNfhzbCCNt8RmL")] // PBKDF2 (independent vector)
-    [InlineData(20, "FAABfPIvSuPGKdac7LzM7630F3bHSRpcIe7GAVnjVIwmIR+JhJQElgmftDIqBF6X5196")] // Argon2id (regression vector)
-    public void Hash_VerifiesKnownVector(byte strategyId, string storedHash)
+    // PBKDF2 (independent vectors; passwords are NFKC-normalized)
+    [InlineData(1, "correct horse", "AQABEBESExQVFhcYGRobHB0eH3vnG8V60uQSnDwjdsUlwT0CiM1ZDUsNfhzbCCNt8RmL")]
+    [InlineData(1, "ｃorrect horse", "AQABEBESExQVFhcYGRobHB0eH3vnG8V60uQSnDwjdsUlwT0CiM1ZDUsNfhzbCCNt8RmL")] // full-width 'c'
+    [InlineData(1, "coffee", "AQABEBESExQVFhcYGRobHB0eHwm2z0pupQcm4dOB8xxrawnSl1FDCg+CqaFCLK6Sy8bm")]
+    [InlineData(1, "coﬀee", "AQABEBESExQVFhcYGRobHB0eHwm2z0pupQcm4dOB8xxrawnSl1FDCg+CqaFCLK6Sy8bm")]     // 'ﬀ' ligature
+    // Argon2id (regression vector)
+    [InlineData(20, "correct horse", "FAABfPIvSuPGKdac7LzM7630F3bHSRpcIe7GAVnjVIwmIR+JhJQElgmftDIqBF6X5196")]
+    public void Hash_VerifiesKnownVector(byte strategyId, string password, string storedHash)
     {
         var service = new HashService(
             Microsoft.Extensions.Options.Options.Create(Options(o => { o.TargetHashStrategyId = strategyId; o.TargetPepperKeyVersion = 1; })),
             new FixedKeyProvider());
 
-        var match = service.VerifyHash("correct horse", storedHash);
+        var match = service.VerifyHash(password, storedHash);
         Assert.True(match.IsMatch);
         Assert.False(match.RequiresRotation);
-        Assert.False(service.VerifyHash("correct horse!", storedHash).IsMatch);
+        Assert.False(service.VerifyHash(password + "!", storedHash).IsMatch);
+        Assert.False(service.VerifyHash(password.ToUpperInvariant(), storedHash).IsMatch); // case is preserved
     }
     /* */
 

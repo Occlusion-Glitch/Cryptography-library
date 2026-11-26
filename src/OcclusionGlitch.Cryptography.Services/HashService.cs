@@ -125,7 +125,9 @@ public class HashService(
         => PepperKeyDerivation.DeriveSubKey(keyProvider.GetRequiredPepperKey(keyVersion), PepperKeyDerivation.HashPurpose);
     private byte[] PrepareInput(string plainText, byte[] pepper)
     {
-        string normalizedText = plainText.Normalize(NormalizationForm.FormC);
+        // NFKC as recommended by NIST SP 800-63B: visually identical passwords typed on different keyboards/IMEs
+        // (full-width characters, ligatures, composed vs decomposed accents) produce the same hash. Case and spaces are preserved.
+        string normalizedText = plainText.Normalize(NormalizationForm.FormKC);
         byte[] dataBytes = Encoding.UTF8.GetBytes(normalizedText);
         try
         {

@@ -6,6 +6,10 @@ namespace OcclusionGlitch.Cryptography.Contracts.Interfaces;
 /// Provides methods for secure data hashing and verification, 
 /// enforcing the "Target" security standards defined in the system options.
 /// </summary>
+/// <remarks>
+/// Input is normalized with Unicode NFKC before hashing (NIST SP 800-63B), so e.g. full-width or decomposed characters
+/// match their standard forms. Case and whitespace are preserved: "Password" and "password " are different passwords.
+/// </remarks>
 public interface IHashService
 {
     // === CLIENT METHODS === /* */

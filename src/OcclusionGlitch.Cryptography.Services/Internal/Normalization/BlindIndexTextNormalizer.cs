@@ -1,4 +1,5 @@
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
+using System.Globalization;
 using System.Text;
 
 namespace OcclusionGlitch.Cryptography.Services.Internal.Normalization;
@@ -14,9 +15,11 @@ internal static class BlindIndexTextNormalizer
     /// Returns the canonical form of <paramref name="plainText"/>.
     /// <list type="bullet">
     /// <item><c>normalize = false</c>: Unicode NFC only (exact match, case- and whitespace-sensitive).</item>
-    /// <item><c>normalize = true</c>: NFKC → trim → collapse every whitespace run into a single space (U+0020)
+    /// <item><c>normalize = true</c>: NFKC → remove invisible format characters (Unicode category Cf: zero-width space/joiners,
+    /// soft hyphen, BOM, bidi marks) → trim → collapse every whitespace run into a single space (U+0020)
     /// → lower-case (invariant culture) → NFKC again (lower-casing may produce non-normalized sequences).</item>
     /// </list>
+    /// Lower-casing is not full Unicode case folding: e.g. "STRASSE" and "straße" stay different.
     /// </summary>
     /// <exception cref="GlitchCryptException">Thrown if normalization leaves no characters.</exception>
     public static string Canonicalize(string plainText, bool normalize)
@@ -25,7 +28,7 @@ internal static class BlindIndexTextNormalizer
             return plainText.Normalize(NormalizationForm.FormC);
 
         string compatible = plainText.Normalize(NormalizationForm.FormKC);
-        string canonical = CollapseWhitespace(compatible)
+        string canonical = StripFormatAndCollapseWhitespace(compatible)
             .ToLowerInvariant()
             .Normalize(NormalizationForm.FormKC);
 
@@ -36,14 +39,22 @@ internal static class BlindIndexTextNormalizer
     /* */
 
     // === PRIVATE METHODS === /* */
-    /// <summary>Trims the text and replaces every run of whitespace characters with a single U+0020 space.</summary>
-    private static string CollapseWhitespace(string text)
+    /// <summary>
+    /// Removes invisible format characters (Cf), trims the text and replaces every run of whitespace with a single U+0020 space.
+    /// Iterates over Unicode scalar values (runes) so supplementary-plane characters are classified correctly.
+    /// </summary>
+    private static string StripFormatAndCollapseWhitespace(string text)
     {
         var builder = new StringBuilder(text.Length);
+        Span<char> buffer = stackalloc char[2];
         bool pendingSpace = false;
-        foreach (char c in text)
+        foreach (Rune rune in text.EnumerateRunes())
         {
-            if (char.IsWhiteSpace(c))
+            // Invisible characters are dropped entirely and do not break a whitespace run
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format)
+                continue;
+
+            if (Rune.IsWhiteSpace(rune))
             {
                 // Leading whitespace is dropped; inner runs become one space; trailing whitespace is never emitted
                 pendingSpace = builder.Length > 0;
@@ -54,7 +65,8 @@ internal static class BlindIndexTextNormalizer
                 builder.Append(' ');
                 pendingSpace = false;
             }
-            builder.Append(c);
+            int written = rune.EncodeToUtf16(buffer);
+            builder.Append(buffer.Slice(0, written));
         }
         return builder.ToString();
     }

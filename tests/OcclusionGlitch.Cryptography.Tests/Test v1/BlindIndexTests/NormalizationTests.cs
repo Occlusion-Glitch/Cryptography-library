@@ -34,6 +34,23 @@ public class NormalizationTests
     public void Normalize_False_IsExactMatch(string a, string b)
         => Assert.NotEqual(Index(a, normalize: false), Index(b, normalize: false));
 
+    [Theory]
+    [InlineData("user@example.com", "user​@example.com")]      // zero-width space
+    [InlineData("user@example.com", "user@exam­ple.com")]      // soft hyphen
+    [InlineData("user@example.com", "﻿user@example.com")]      // BOM
+    [InlineData("user@example.com", "‎user@example.com‏")] // bidi marks
+    [InlineData("john smith", "john ​ smith")]                 // invisible char inside a whitespace run
+    public void Normalize_True_RemovesInvisibleFormatCharacters(string canonical, string variant)
+        => Assert.Equal(Index(canonical, normalize: true), Index(variant, normalize: true));
+
+    [Fact]
+    public void Normalize_False_KeepsInvisibleFormatCharacters()
+        => Assert.NotEqual(Index("user@example.com", normalize: false), Index("user​@example.com", normalize: false));
+
+    [Fact]
+    public void Normalize_True_ThrowsWhenOnlyInvisibleCharacters()
+        => Assert.Throws<OcclusionGlitch.Cryptography.Contracts.Exceptions.GlitchCryptException>(() => Index("​‍﻿", normalize: true));
+
     [Fact]
     public void Normalize_DoesNotMergeInnerWords()
         => Assert.NotEqual(Index("john smith", normalize: true), Index("johnsmith", normalize: true));

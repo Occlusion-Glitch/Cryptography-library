@@ -34,7 +34,7 @@ public abstract class BlindIndexServiceTestBase
         };
 
         // Mocking the pepper key used to strengthen the salt
-        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>())).Returns(new byte[32]);
+        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Range(v + 0x80, 32).Select(i => (byte)i).ToArray()); // non-zero, distinct per version
 
         _optionsMock = new Mock<IOptions<GlitchCryptOptions>>();
         _optionsMock.Setup(o => o.Value).Returns(_options);

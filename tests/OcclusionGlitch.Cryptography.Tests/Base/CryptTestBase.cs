@@ -112,7 +112,7 @@ public abstract class CryptTestBase
         _defaultOptionsMock = new Mock<IOptions<GlitchCryptOptions>>();
         _defaultOptionsMock.Setup(o => o.Value).Returns(_options);
         _defaultKeyProviderMock = new Mock<IKeyProvider>();
-        _defaultKeyProviderMock.Setup(x => x.GetCryptKey(It.IsAny<ushort>())).Returns(new byte[keySize]);
+        _defaultKeyProviderMock.Setup(x => x.GetCryptKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Range(v, keySize).Select(i => (byte)i).ToArray()); // non-zero, distinct per version
 
         // Create an instance of the CryptService with mocked dependencies
         _defaultCryptService = new CryptService(_defaultOptionsMock.Object, _defaultKeyProviderMock.Object);

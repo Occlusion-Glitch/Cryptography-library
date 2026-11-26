@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using OcclusionGlitch.Cryptography.Contracts.Options;
+using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 
 namespace OcclusionGlitch.Cryptography.Services.Validation;
@@ -19,6 +20,13 @@ public sealed class GlitchCryptOptionsValidator : IValidateOptions<GlitchCryptOp
         // === STRATEGIES ===
         if (!CryptStrategyProvider.IsSupported(options.TargetCryptStrategyId))
             failures.Add($"{nameof(options.TargetCryptStrategyId)}: crypt strategy '{options.TargetCryptStrategyId}' is not supported.");
+        else
+        {
+            // The target strategy is used for every new encryption, so its cipher must be available on this platform
+            var engineType = CryptStrategyProvider.GetStrategy(options.TargetCryptStrategyId).EngineType;
+            if (!CryptEngineFactory.IsPlatformSupported(engineType))
+                failures.Add($"{nameof(options.TargetCryptStrategyId)}: crypt strategy '{options.TargetCryptStrategyId}' uses {engineType}, which is not supported on this platform. Choose a different strategy.");
+        }
         if (!HashStrategyProvider.IsSupported(options.TargetHashStrategyId))
             failures.Add($"{nameof(options.TargetHashStrategyId)}: hash strategy '{options.TargetHashStrategyId}' is not supported.");
         if (!BlindIndexStrategyProvider.IsSupported(options.TargetBlindIndexStrategyId))

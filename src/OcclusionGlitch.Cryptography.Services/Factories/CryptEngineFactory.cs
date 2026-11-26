@@ -2,6 +2,7 @@
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.Enums;
 using OcclusionGlitch.Cryptography.Services.Engines.CryptEngines;
+using System.Security.Cryptography;
 
 namespace OcclusionGlitch.Cryptography.Services.Factories;
 
@@ -28,5 +29,16 @@ internal static class CryptEngineFactory
             CipherEngineType.ChaCha20Poly1305 => new ChaCha20Poly1305Engine(derivedKey),
             _ => throw new GlitchCryptException($"The cipher engine type '{engineType}' is not supported by the system.")
         };
+
+    /// <summary>
+    /// Determines whether the current platform provides an implementation of the specified engine
+    /// (e.g. ChaCha20-Poly1305 is unavailable on some operating systems).
+    /// </summary>
+    public static bool IsPlatformSupported(CipherEngineType engineType) => engineType switch
+    {
+        CipherEngineType.AesGcm => AesGcm.IsSupported,
+        CipherEngineType.ChaCha20Poly1305 => ChaCha20Poly1305.IsSupported,
+        _ => false
+    };
     /* */
 }

@@ -29,13 +29,17 @@ public class HashService(
 
         // Get the current settings based on the version specified in options
         var settings = HashStrategyProvider.GetStrategy(_options.TargetHashStrategyId);
-        byte[] pepperSubKey = GetPepperHashKey(_options.TargetPepperKeyVersion);
         byte[] salt = RandomNumberGenerator.GetBytes(settings.SaltSize);
-        byte[] keyedInput = PrepareInput(plainText, pepperSubKey);
 
+        byte[]? pepperSubKey = null;
+        byte[]? keyedInput = null;
         Span<byte> hashBuffer = stackalloc byte[settings.HashSize];
         try
         {
+            // Derive the pepper sub-key and the keyed input inside try, so they are wiped even if a later step throws
+            pepperSubKey = GetPepperHashKey(_options.TargetPepperKeyVersion);
+            keyedInput = PrepareInput(plainText, pepperSubKey);
+
             // Get the hash engine based on the settings and compute the hash using the data and pepper
             using (var engine = HashEngineFactory.Create(settings.HashEngineType, settings))
                 engine.ComputeHash(keyedInput, salt, hashBuffer);
@@ -48,11 +52,11 @@ public class HashService(
 
             // Convert the final package to Base64 for storage or transmission
             var fullHash = Convert.ToBase64String(finalPackage);
-            return new HashResultSnapshot(fullHash, PackageHeader.GetBase64Header(fullHash));
+            return new HashResultSnapshot(fullHash, PackageHeader.GetBase64Header(finalPackage));
         }
         finally
         {
-            // Clear sensitive data from memory
+            // Clear sensitive data from memory (a null array converts to an empty span, so this is safe if derivation failed)
             CryptographicOperations.ZeroMemory(keyedInput);
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
@@ -62,29 +66,30 @@ public class HashService(
         ValidatePlainText(plainText);
         var (package, strategyId, keyVersion, settings) = ParsePackage(hashedPackage);
 
-        // Pepper key retrieval based on the key version from the package
-        byte[] pepperSubKey = GetPepperHashKey(keyVersion);
-
         // Unpack the salt and original hash from the package
         ReadOnlySpan<byte> salt = package.AsSpan(PackageHeader.Size, settings.SaltSize);
         ReadOnlySpan<byte> originalHash = package.AsSpan(PackageHeader.Size + settings.SaltSize);
-        byte[] keyedInput = PrepareInput(plainText, pepperSubKey);
 
-        // Compute the hash using the same settings, salt, and pepper
+        byte[]? pepperSubKey = null;
+        byte[]? keyedInput = null;
         Span<byte> computedHash = stackalloc byte[settings.HashSize];
         try
         {
+            // Derive the pepper sub-key (version from the package) and the keyed input inside try, so they are always wiped
+            pepperSubKey = GetPepperHashKey(keyVersion);
+            keyedInput = PrepareInput(plainText, pepperSubKey);
+
             // Get the hash engine based on the settings and compute the hash using the data and pepper
             using (var engine = HashEngineFactory.Create(settings.HashEngineType, settings))
                 engine.ComputeHash(keyedInput, salt, computedHash);
 
             // Compare the original hash with the computed hash in a time-constant manner
             var isMatch = CryptographicOperations.FixedTimeEquals(originalHash, computedHash);
-            return new VerifyHashResultSnapshot(isMatch, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(hashedPackage));
+            return new VerifyHashResultSnapshot(isMatch, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(package));
         }
         finally
         {
-            // Clear sensitive data from memory
+            // Clear sensitive data from memory (a null array converts to an empty span, so this is safe if derivation failed)
             CryptographicOperations.ZeroMemory(keyedInput);
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }

@@ -114,6 +114,24 @@ public class GlitchCryptExtensionsTests
     }
 
     [Fact]
+    public void ValidateOnStart_FailsWithClearMessage_WhenKeyProviderIsNotRegistered()
+    {
+        var provider = new ServiceCollection().AddGlitchCryptography().Services.BuildServiceProvider();
+
+        var ex = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+
+        Assert.Contains(ex.Failures, f => f.Contains(nameof(IKeyProvider)) && f.Contains("AddKeyProvider"));
+    }
+
+    [Fact]
+    public void ValidateOnStart_Succeeds_WhenKeyProviderIsRegistered()
+    {
+        var provider = new ServiceCollection().AddGlitchCryptography().AddKeyProvider<TestKeyProvider>().Services.BuildServiceProvider();
+
+        provider.GetRequiredService<IStartupValidator>().Validate();
+    }
+
+    [Fact]
     public void Validator_AcceptsDefaultOptions()
         => Assert.True(new GlitchCryptOptionsValidator().Validate(null, new GlitchCryptOptions()).Succeeded);
     /* */

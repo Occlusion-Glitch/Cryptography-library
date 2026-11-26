@@ -35,7 +35,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
         Assert.NotNull(strategy.Argon2);
         Assert.Equal(32768, strategy.Argon2.Value.MemorySizeKb); // 32 MiB
         Assert.Equal(1, strategy.Argon2.Value.Parallelism);
-        Assert.Equal(3, strategy.Argon2.Value.Iterations);
+        Assert.Equal(3, strategy.Iterations);
     }
 
     [Fact]

@@ -19,16 +19,24 @@ internal static class CryptEngineFactory
     /// <param name="derivedKey">The symmetric key material used for encryption/decryption.</param>
     /// <param name="tagSize">The size, in bytes, of the authentication tag (used by engines like AES-GCM).</param>
     /// <returns>An implementation of <see cref="ICryptEngine"/>.</returns>
-    /// <exception cref="GlitchCryptException">Thrown when an unsupported engine type is requested.</exception>
+    /// <exception cref="GlitchCryptException">Thrown when the engine type is unknown or not available on the current platform.</exception>
     public static ICryptEngine Create(
         CipherEngineType engineType,
         ReadOnlySpan<byte> derivedKey,
-        int tagSize) => engineType switch
+        int tagSize)
+    {
+        // Check first, so callers get a GlitchCryptException instead of a raw PlatformNotSupportedException
+        // (e.g. when decrypting a legacy ChaCha20 package on a platform without ChaCha20 support)
+        if (!IsPlatformSupported(engineType))
+            throw new GlitchCryptException($"The cipher engine '{engineType}' is not supported on this platform.");
+
+        return engineType switch
         {
             CipherEngineType.AesGcm => new AesGcmEngine(derivedKey, tagSize),
             CipherEngineType.ChaCha20Poly1305 => new ChaCha20Poly1305Engine(derivedKey),
             _ => throw new GlitchCryptException($"The cipher engine type '{engineType}' is not supported by the system.")
         };
+    }
 
     /// <summary>
     /// Determines whether the current platform provides an implementation of the specified engine

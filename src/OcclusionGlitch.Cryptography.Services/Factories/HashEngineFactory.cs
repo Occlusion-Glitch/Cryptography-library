@@ -25,7 +25,7 @@ internal static class HashEngineFactory
         HashStrategySnapshot settings) => engineType switch
         {
             HasherEngineType.PBKDF2 => new Pbkdf2Engine(settings.HashAlgorithm, settings.Iterations),
-            HasherEngineType.Argon2id => new Argon2idEngine(settings.Argon2!.Value),
+            HasherEngineType.Argon2id => new Argon2idEngine(settings.Argon2!.Value, settings.Iterations),
             _ => throw new GlitchCryptException($"The hasher engine type '{engineType}' is not supported.")
         };
     /* */

@@ -61,6 +61,26 @@ public class CryptHardeningTests
     }
     /* */
 
+    // === HEADER IN RESULTS === /* */
+    [Fact]
+    public void ResultHeaders_AreBuiltFromDecodedBytes_WhenInputContainsWhitespace()
+    {
+        // Base64 decoding ignores whitespace, so a line-wrapped package is valid; its header must still be correct
+        static string Wrap(string base64) => base64[..2] + " \r\n" + base64[2..];
+        var keyProvider = SameKeyForAllVersions();
+        keyProvider.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Returns(() => Enumerable.Repeat((byte)0x24, 32).ToArray());
+        var options = Options.Create(new GlitchCryptOptions { TargetHashStrategyId = 1 });
+
+        var crypt = new CryptService(options, keyProvider.Object);
+        var encrypted = crypt.EncryptTarget("data");
+        Assert.Equal(encrypted.Header, crypt.Decrypt(Wrap(encrypted.FullCipher)).Header);
+
+        var hash = new HashService(options, keyProvider.Object);
+        var hashed = hash.GenerateTargetHash("password");
+        Assert.Equal(hashed.Header, hash.VerifyHash("password", Wrap(hashed.FullHash)).Header);
+    }
+    /* */
+
     // === KEY PROVIDER ERRORS === /* */
     [Fact]
     public void KeyProviderException_IsWrappedInGlitchCryptException()

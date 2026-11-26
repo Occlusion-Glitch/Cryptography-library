@@ -10,7 +10,8 @@ namespace OcclusionGlitch.Cryptography.Services.Engines.HashEngines;
 /// winner of the Password Hashing Competition, offering superior resistance against GPU/ASIC attacks.
 /// </summary>
 /// <param name="settings">The snapshot of Argon2 hashing settings, including memory size and parallelism.</param>
-internal sealed class Argon2idEngine(HashSettingsArgon2Snapshot settings) : IHashEngine
+/// <param name="iterations">The time cost (number of passes over the memory), taken from the strategy.</param>
+internal sealed class Argon2idEngine(HashSettingsArgon2Snapshot settings, int iterations) : IHashEngine
 {
     // === CLIENT METHODS === /* */
     /// <summary>
@@ -37,7 +38,7 @@ internal sealed class Argon2idEngine(HashSettingsArgon2Snapshot settings) : IHas
                 Salt = saltArray,
                 DegreeOfParallelism = settings.Parallelism,
                 MemorySize = settings.MemorySizeKb,
-                Iterations = settings.Iterations
+                Iterations = iterations
             };
 
             byte[] result = argon2.GetBytes(hash.Length);

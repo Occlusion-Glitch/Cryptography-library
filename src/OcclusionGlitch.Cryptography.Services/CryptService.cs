@@ -72,7 +72,7 @@ public class CryptService(
 
             // Formatting result
             var fullCipher = Convert.ToBase64String(finalPackage);
-            return new CryptResultSnapshot(fullCipher, PackageHeader.GetBase64Header(fullCipher));
+            return new CryptResultSnapshot(fullCipher, PackageHeader.GetBase64Header(finalPackage));
         }
         finally
         {
@@ -112,7 +112,7 @@ public class CryptService(
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);
-            return new DecryptResultSnapshot(plainText, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(inputCipherText));
+            return new DecryptResultSnapshot(plainText, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(package));
         }
         catch (AuthenticationTagMismatchException)
         {

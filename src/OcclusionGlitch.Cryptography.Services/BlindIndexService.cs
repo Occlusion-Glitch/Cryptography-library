@@ -65,12 +65,14 @@ public class BlindIndexService(
         // Get the blind index strategy settings for the requested strategy ID
         var strategy = BlindIndexStrategyProvider.GetStrategy(strategyId);
 
-        // Get the pepper sub-key for the requested version and compute the keyed hash
-        byte[] pepperSubKey = GetPepperHashKey(pepperKeyVersion);
-        byte[] keyedInput = PrepareInput(canonicalText, pepperSubKey, strategy);
-
+        byte[]? pepperSubKey = null;
+        byte[]? keyedInput = null;
         try
         {
+            // Derive the pepper sub-key and compute the keyed hash inside try, so they are wiped even if a later step throws
+            pepperSubKey = GetPepperHashKey(pepperKeyVersion);
+            keyedInput = PrepareInput(canonicalText, pepperSubKey, strategy);
+
             // Format the result: [strategyId][PepperKeyVersion][hash]
             byte[] package = new byte[PackageHeader.Size + strategy.OutputSize];
             PackageHeader.Write(package, strategyId, pepperKeyVersion);
@@ -78,11 +80,11 @@ public class BlindIndexService(
 
             // Convert the package to Base64 for storage or transmission
             var fullBlindIndex = Convert.ToBase64String(package);
-            return new BlindIndexSnapshot(fullBlindIndex, requiresRotation, PackageHeader.GetBase64Header(fullBlindIndex));
+            return new BlindIndexSnapshot(fullBlindIndex, requiresRotation, PackageHeader.GetBase64Header(package));
         }
         finally
         {
-            // Clear sensitive data from memory
+            // Clear sensitive data from memory (a null array converts to an empty span, so this is safe if derivation failed)
             CryptographicOperations.ZeroMemory(keyedInput);
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }

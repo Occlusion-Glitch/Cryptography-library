@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
 using OcclusionGlitch.Cryptography.Kernel.Interfaces;
+using OcclusionGlitch.Cryptography.Kernel.Validation;
 using OcclusionGlitch.Cryptography.Services;
 using OcclusionGlitch.Cryptography.Services.Validation;
 
@@ -55,6 +56,7 @@ public static class GlitchCryptExtensions
         configureOptions(optionsBuilder);
         optionsBuilder.ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<GlitchCryptOptions>, GlitchCryptOptionsValidator>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<GlitchCryptOptions>, KeyProviderRegistrationValidator>());
 
         // === SERVICES SECTION ===
         services.TryAddSingleton<ICryptService, CryptService>();

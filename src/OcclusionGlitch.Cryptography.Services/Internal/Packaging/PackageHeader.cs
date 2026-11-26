@@ -49,7 +49,10 @@ internal static class PackageHeader
         return package;
     }
 
-    /// <summary>Returns the Base64 header (first <see cref="Base64Size"/> characters) of an encoded package.</summary>
-    public static string GetBase64Header(string base64Package) => base64Package.Substring(0, Base64Size);
+    /// <summary>
+    /// Returns the Base64-encoded header (<see cref="Base64Size"/> characters) of a decoded package. 
+    /// Built from the bytes rather than sliced from the input string, so it is correct even if the input contained whitespace.
+    /// </summary>
+    public static string GetBase64Header(ReadOnlySpan<byte> package) => Convert.ToBase64String(package.Slice(0, Size));
     /* */
 }

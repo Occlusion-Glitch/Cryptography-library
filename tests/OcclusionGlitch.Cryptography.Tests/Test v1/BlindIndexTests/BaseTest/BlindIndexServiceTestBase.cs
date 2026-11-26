@@ -26,12 +26,15 @@ public abstract class BlindIndexServiceTestBase
         {
             TargetBlindIndexStrategyId = strategyIdUnderTest,
             TargetPepperKeyVersion = 1,
-            LegacyPepperKeyVersions = Array.Empty<ushort>()
+            LegacyBlindIndexVersions =
+            [
+                new BlindIndexVersionOptions { StrategyId = strategyIdUnderTest, PepperKeyVersion = 99 },
+                new BlindIndexVersionOptions { StrategyId = strategyIdUnderTest, PepperKeyVersion = 98 }
+            ]
         };
 
         // Mocking the pepper key used to strengthen the salt
-        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>()))
-            .Returns(new byte[32]);
+        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>())).Returns(new byte[32]);
 
         _optionsMock = new Mock<IOptions<GlitchCryptOptions>>();
         _optionsMock.Setup(o => o.Value).Returns(_options);

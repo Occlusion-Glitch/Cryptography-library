@@ -26,5 +26,13 @@ public interface ICryptService
     /// <param name="associatedData">Optional additional data to be authenticated but not encrypted.</param>
     /// <returns>A result snapshot containing the decrypted plain text and rotation recommendations.</returns>
     DecryptResultSnapshot Decrypt(string cipherText, string? associatedData = null);
+
+    /// <summary>
+    /// Checks whether a stored cipher package was produced with an outdated strategy or key version, without decrypting it.
+    /// Useful for background rotation jobs that need to find stale records cheaply.
+    /// </summary>
+    /// <param name="cipherText">The full encrypted package (including header) stored in the database.</param>
+    /// <returns><c>true</c> if the package does not match the current target strategy and key version.</returns>
+    bool RequiresRotation(string cipherText);
     /* */
 }

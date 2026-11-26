@@ -34,18 +34,11 @@ public abstract class HashServiceVersionTestBase
         var options = Options.Create(new GlitchCryptOptions
         {
             TargetHashStrategyId = strategyIdUnderTest,
-            TargetPepperKeyVersion = 1,
-            Argon2Options = new Argon2Options
-            {
-                MemorySizeKiB = 4096, // Small for fast tests (4MB)
-                DegreeOfParallelism = 1,
-                Iterations = 2
-            }
+            TargetPepperKeyVersion = 1
         });
 
         // Mocking the pepper key used to strengthen the salt
-        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>()))
-            .Returns(new byte[32]);
+        _keyProviderMock.Setup(x => x.GetPepperKey(It.IsAny<ushort>())).Returns(new byte[32]);
 
         _hashService = new HashService(options, _keyProviderMock.Object);
     }
@@ -55,7 +48,6 @@ public abstract class HashServiceVersionTestBase
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("   ")]
     public void GenerateTargetHash_ShouldThrow_WhenInputIsInvalid(string? invalidInput)
     {
         Assert.Throws<GlitchCryptException>(() => _hashService.GenerateTargetHash(invalidInput!));

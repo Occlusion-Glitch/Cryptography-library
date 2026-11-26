@@ -22,11 +22,10 @@ internal static class HashEngineFactory
     /// <exception cref="GlitchCryptException">Thrown when an unsupported engine type is requested or settings are missing.</exception>
     public static IHashEngine Create(
         HasherEngineType engineType,
-        HashStrategySnapshot settings,
-        HashSettingsArgon2Snapshot? argon2Custom = null) => engineType switch
+        HashStrategySnapshot settings) => engineType switch
         {
             HasherEngineType.PBKDF2 => new Pbkdf2Engine(settings.HashAlgorithm, settings.Iterations),
-            HasherEngineType.Argon2id => new Argon2idEngine((argon2Custom ?? settings.Argon2!).Value),
+            HasherEngineType.Argon2id => new Argon2idEngine(settings.Argon2!.Value),
             _ => throw new GlitchCryptException($"The hasher engine type '{engineType}' is not supported.")
         };
     /* */

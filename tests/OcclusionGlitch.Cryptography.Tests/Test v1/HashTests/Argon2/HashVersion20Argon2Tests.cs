@@ -83,13 +83,7 @@ public class HashVersion20Argon2Tests : HashServiceVersionTestBase
         var rotatedOptions = Options.Create(new GlitchCryptOptions
         {
             TargetHashStrategyId = 20,
-            TargetPepperKeyVersion = 2,
-            Argon2Options = new Argon2Options
-            {
-                MemorySizeKiB = 4096,
-                Iterations = 2,
-                DegreeOfParallelism = 1
-            }
+            TargetPepperKeyVersion = 2
         });
 
         var rotatedService = new HashService(rotatedOptions, _keyProviderMock.Object);

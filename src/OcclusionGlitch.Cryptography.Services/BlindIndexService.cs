@@ -1,11 +1,12 @@
-﻿
-using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Options;
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
 using OcclusionGlitch.Cryptography.Contracts.Snapshots;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
+using OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
+using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
 using System.Collections.Immutable;
@@ -20,8 +21,6 @@ public class BlindIndexService(
     ) : IBlindIndexService
 {
     // === PRIVATE PROPERTIES === /* */
-    private readonly int _bytesOffsetSize = 3; // 1 byte for version + 2 bytes for key version
-    private readonly int _base64OffsetSize = 4; // Base64 encoding expands data, so we need to account for that in the offset
     private readonly GlitchCryptOptions _options = options.Value;
     /* */
 
@@ -30,65 +29,93 @@ public class BlindIndexService(
     {
         ValidatePlainText(plainText);
 
-        // Generate blind indices for the plain text and store them in the list
+        // The target index always comes first
         var builder = ImmutableArray.CreateBuilder<BlindIndexSnapshot>();
-        builder.Add(CreateBlindIndexSnapshot(plainText, _options.TargetPepperKeyVersion, false));
+        builder.Add(CreateBlindIndexSnapshot(plainText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion, requiresRotation: false));
 
-        // Add legacy blind indices for all previous pepper key versions (if any) to the list
-        if (_options.LegacyPepperKeyVersions != null && _options.LegacyPepperKeyVersions.Length > 0)
-            foreach (var legacyKeyVersion in _options.LegacyPepperKeyVersions)
-                if (legacyKeyVersion != _options.TargetPepperKeyVersion) // Avoid adding the target index twice if it's also listed as a legacy version
-                    builder.Add(CreateBlindIndexSnapshot(plainText, legacyKeyVersion, requiresRotation: true));
+        // Add an index for every legacy (strategy + pepper) pair, skipping duplicates and the target pair itself
+        var addedVersions = new HashSet<(byte, ushort)> { (_options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion) };
+        foreach (var legacy in _options.LegacyBlindIndexVersions ?? [])
+            if (legacy is not null && addedVersions.Add((legacy.StrategyId, legacy.PepperKeyVersion)))
+                builder.Add(CreateBlindIndexSnapshot(plainText, legacy.StrategyId, legacy.PepperKeyVersion, requiresRotation: true));
 
-        // Return the result with all generated blind indices and a flag indicating if any of them require rotation
-        return new BlindIndexResultSnapshot(builder.ToImmutable(), builder.Any(i => i.RequiresRotation));
+        // RequiresRotation is true when legacy versions are still searched, i.e. some stored indices may be stale
+        return new BlindIndexResultSnapshot(builder.ToImmutable(), builder.Count > 1);
     }
     public BlindIndexSnapshot GenerateTargetBlindIndex(string plainText)
     {
         ValidatePlainText(plainText);
 
-        // Generate a blind index for the plain text using the pepper key version specified in options
-        return CreateBlindIndexSnapshot(plainText, _options.TargetPepperKeyVersion, requiresRotation: false);
+        // Generate a blind index using the target strategy and pepper version specified in options
+        return CreateBlindIndexSnapshot(plainText, _options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion, requiresRotation: false);
+    }
+    public bool RequiresRotation(string fullBlindIndex)
+    {
+        var (_, strategyId, keyVersion, _) = ParsePackage(fullBlindIndex);
+        return IsRotationRequired(strategyId, keyVersion);
     }
     /* */
 
     // === PRIVATE METHODS === /* */
-    private BlindIndexSnapshot CreateBlindIndexSnapshot(string plainText, ushort pepperKeyVersion, bool requiresRotation)
+    private BlindIndexSnapshot CreateBlindIndexSnapshot(string plainText, byte strategyId, ushort pepperKeyVersion, bool requiresRotation)
     {
-        // Get the blind index strategy settings based on the strategy ID specified in options
-        var strategy = BlindIndexStrategyProvider.GetStrategy(_options.TargetBlindIndexStrategyId);
+        // Get the blind index strategy settings for the requested strategy ID
+        var strategy = BlindIndexStrategyProvider.GetStrategy(strategyId);
 
-        // Get the pepper key based on the strategyId specified in options
+        // Get the pepper sub-key for the requested version and compute the keyed hash
         byte[] pepperBytes = GetPepperHashKey(pepperKeyVersion);
         byte[] keyedInput = PrepareInput(plainText, pepperBytes, strategy);
 
-        // Format the result: [strategyId][PepperKeyVersion][hash]
-        byte[] package = new byte[_bytesOffsetSize + strategy.OutputSize];
-        package[0] = _options.TargetBlindIndexStrategyId;
-        package[1] = (byte)(pepperKeyVersion >> 8);
-        package[2] = (byte)(pepperKeyVersion & 0xFF);
-        // Copy the keyed input into the package (truncated to outputSize)
-        Buffer.BlockCopy(keyedInput, 0, package, _bytesOffsetSize, strategy.OutputSize);
+        try
+        {
+            // Format the result: [strategyId][PepperKeyVersion][hash]
+            byte[] package = new byte[PackageHeader.Size + strategy.OutputSize];
+            PackageHeader.Write(package, strategyId, pepperKeyVersion);
+            keyedInput.AsSpan(0, strategy.OutputSize).CopyTo(package.AsSpan(PackageHeader.Size));
 
-        // Clear sensitive data from memory
-        CryptographicOperations.ZeroMemory(keyedInput);
-        CryptographicOperations.ZeroMemory(pepperBytes);
-
-        // Convert the package to Base64 for storage or transmission
-        var fullBlindIndex = Convert.ToBase64String(package);
-        return new BlindIndexSnapshot(fullBlindIndex, requiresRotation, fullBlindIndex.Substring(0, _base64OffsetSize));
+            // Convert the package to Base64 for storage or transmission
+            var fullBlindIndex = Convert.ToBase64String(package);
+            return new BlindIndexSnapshot(fullBlindIndex, requiresRotation, PackageHeader.GetBase64Header(fullBlindIndex));
+        }
+        finally
+        {
+            // Clear sensitive data from memory
+            CryptographicOperations.ZeroMemory(keyedInput);
+            CryptographicOperations.ZeroMemory(pepperBytes);
+        }
     }
+    private (byte[] Package, byte StrategyId, ushort KeyVersion, BlindIndexStrategySnapshot Settings) ParsePackage(string fullBlindIndex)
+    {
+        // Decode the package and read its header
+        byte[] package = PackageHeader.Decode(fullBlindIndex);
+        byte strategyId = PackageHeader.ReadStrategyId(package);
+        ushort keyVersion = PackageHeader.ReadKeyVersion(package);
+
+        // Validate the payload length against the strategy from the header
+        var settings = BlindIndexStrategyProvider.GetStrategy(strategyId);
+        if (package.Length != PackageHeader.Size + settings.OutputSize)
+            throw new GlitchCryptException("Invalid blind index format. Package length does not match expected size based on metadata.");
+
+        return (package, strategyId, keyVersion, settings);
+    }
+    private bool IsRotationRequired(byte strategyId, ushort keyVersion)
+        => strategyId != _options.TargetBlindIndexStrategyId || keyVersion != _options.TargetPepperKeyVersion;
     private void ValidatePlainText(string plainText)
     {
-        // Check if the plain text is null or empty
+        // Check if the plain text is null, empty or whitespace
         if (string.IsNullOrWhiteSpace(plainText))
-            throw new GlitchCryptException("Plain text cannot be null.");
+            throw new GlitchCryptException("Plain text cannot be null, empty or whitespace.");
     }
     private byte[] GetPepperHashKey(ushort keyVersion)
     {
         byte[] pepperBytes = keyProvider.GetPepperKey(keyVersion);
-        if (pepperBytes.Length == 0) throw new GlitchCryptException("Hash key cannot be empty.");
-        return pepperBytes;
+        try
+        {
+            if (pepperBytes.Length == 0) throw new GlitchCryptException("Hash key cannot be empty.");
+            // Derive a blind-index-specific sub-key so the pepper is never reused verbatim across features
+            return PepperKeyDerivation.DeriveSubKey(pepperBytes, PepperKeyDerivation.BlindIndexPurpose);
+        }
+        finally { CryptographicOperations.ZeroMemory(pepperBytes); }
     }
     private byte[] PrepareInput(string plainText, byte[] pepper, BlindIndexStrategySnapshot settings)
     {
@@ -110,6 +137,7 @@ public class BlindIndexService(
                 engine.ComputeHash(dataBytes, fullHashBuffer);
                 // Copy only the required number of bytes from the full hash to the final hash buffer
                 fullHashBuffer.Slice(0, settings.OutputSize).CopyTo(finalHash);
+                CryptographicOperations.ZeroMemory(fullHashBuffer);
             }
 
             return finalHash;

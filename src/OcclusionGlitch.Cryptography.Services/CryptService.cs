@@ -6,6 +6,7 @@ using OcclusionGlitch.Cryptography.Contracts.Snapshots;
 using OcclusionGlitch.Cryptography.Services.Factories;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.Enums;
+using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
 using System.Security.Cryptography;
@@ -19,12 +20,10 @@ public class CryptService(
     ) : ICryptService
 {
     // === PRIVATE PROPERTIES === /* */
-    private readonly int _bytesHeaderOffset = 3; // 1 byte for version + 2 bytes for key version
-    private readonly int _base64HeaderOffset = 4; // Base64 encoding expands data, so we need to account for that in the offset
     private readonly GlitchCryptOptions _options = options.Value;
     /* */
 
-    // === CLEINT METHODS === /* */
+    // === CLIENT METHODS === /* */
     public CryptResultSnapshot EncryptTarget(string plainText, string? associatedData = null)
     {
         // Check if the plain text is valid
@@ -35,26 +34,26 @@ public class CryptService(
         if (keyBytes.Length == 0) throw new GlitchCryptException("Key provider returned an empty key.");
 
         // Get current settings
-        var currentSettings = CryptStrategyProvider.GetStrategy(_options.TargetCryptStrategyId);
+        var settings = CryptStrategyProvider.GetStrategy(_options.TargetCryptStrategyId);
 
         // Encrypt the plain text
         byte[] dataBytes = Encoding.UTF8.GetBytes(plainText);
 
         // Generate random salt, nonce, and tag
-        byte[] salt = RandomNumberGenerator.GetBytes(currentSettings.SaltSize);
-        byte[] nonce = RandomNumberGenerator.GetBytes(currentSettings.NonceSize);
-        byte[] tag = new byte[currentSettings.TagSize];
-        var clipherTextLetgth = GetCipherTextLength(dataBytes.Length, currentSettings.EngineType);
-        byte[] cipherText = new byte[clipherTextLetgth];
+        byte[] salt = RandomNumberGenerator.GetBytes(settings.SaltSize);
+        byte[] nonce = RandomNumberGenerator.GetBytes(settings.NonceSize);
+        byte[] tag = new byte[settings.TagSize];
+        var cipherTextLength = GetCipherTextLength(dataBytes.Length, settings.EngineType);
+        byte[] cipherText = new byte[cipherTextLength];
 
         // Derive the encryption key using HKDF
-        Span<byte> derivedKey = stackalloc byte[currentSettings.KeySize];
+        Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
-            HKDF.DeriveKey(currentSettings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
+            HKDF.DeriveKey(settings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
 
-            // Encrypt the data using AES-GCM
-            using (ICryptEngine engine = CryptEngineFactory.Create(currentSettings.EngineType, derivedKey, currentSettings.TagSize))
+            // Encrypt the data using the strategy's AEAD engine
+            using (ICryptEngine engine = CryptEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
             {
                 if (!string.IsNullOrWhiteSpace(associatedData))
                 {
@@ -66,27 +65,22 @@ public class CryptService(
             }
 
             // Package the final result: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
-            int offset = _bytesHeaderOffset;
-            byte[] finalPackage = new byte[GetTotalPackageLength(clipherTextLetgth, currentSettings)];
-
-            // Fill the package
+            byte[] finalPackage = new byte[GetMinPackageLength(settings) + cipherTextLength];
             Span<byte> pack = finalPackage;
-            // Set header: strategyId and key version
-            pack[0] = _options.TargetCryptStrategyId;
-            pack[1] = (byte)(_options.TargetCryptKeyVersion >> 8);
-            pack[2] = (byte)(_options.TargetCryptKeyVersion & 0xFF);
-            // Copy all other information
-            salt.CopyTo(pack.Slice(offset, currentSettings.SaltSize));
-            offset += currentSettings.SaltSize;
-            nonce.CopyTo(pack.Slice(offset, currentSettings.NonceSize));
-            offset += currentSettings.NonceSize;
-            tag.CopyTo(pack.Slice(offset, currentSettings.TagSize));
-            offset += currentSettings.TagSize;
+            PackageHeader.Write(pack, _options.TargetCryptStrategyId, _options.TargetCryptKeyVersion);
+
+            int offset = PackageHeader.Size;
+            salt.CopyTo(pack.Slice(offset, settings.SaltSize));
+            offset += settings.SaltSize;
+            nonce.CopyTo(pack.Slice(offset, settings.NonceSize));
+            offset += settings.NonceSize;
+            tag.CopyTo(pack.Slice(offset, settings.TagSize));
+            offset += settings.TagSize;
             cipherText.CopyTo(pack.Slice(offset, cipherText.Length));
 
             // Formatting result
             var fullCipher = Convert.ToBase64String(finalPackage);
-            return new CryptResultSnapshot(fullCipher, fullCipher.Substring(0, _base64HeaderOffset));
+            return new CryptResultSnapshot(fullCipher, PackageHeader.GetBase64Header(fullCipher));
         }
         finally
         {
@@ -96,46 +90,31 @@ public class CryptService(
     }
     public DecryptResultSnapshot Decrypt(string inputCipherText, string? associatedData = null)
     {
-        // Check if the input is valid
-        if (string.IsNullOrWhiteSpace(inputCipherText))
-            throw new GlitchCryptException("Cipher text cannot be null or empty.");
-
-        // Decode the Base64 string to get the full package
-        byte[] fullPackage = FromBase64String(inputCipherText);
-        if (fullPackage.Length < _bytesHeaderOffset)
-            throw new GlitchCryptException("Payload is too short to contain metadata header.");
-
-        // Get algorithm settings based on the version byte
-        var strategyId = fullPackage[0];
-        var rawSettings = CryptStrategyProvider.GetStrategy(strategyId);
-
-        // Validate that the package has enough data to contain all required cryptographic components
-        PackageMinLengthValidate(fullPackage, rawSettings);
+        var (package, strategyId, keyVersion, settings) = ParsePackage(inputCipherText);
 
         byte[]? keyBytes = null;
         byte[]? decryptedData = null;
-        Span<byte> derivedKey = stackalloc byte[rawSettings.KeySize];
+        Span<byte> derivedKey = stackalloc byte[settings.KeySize];
         try
         {
-            int offset = _bytesHeaderOffset;
             // Unpack the data: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
-            ReadOnlySpan<byte> pack = fullPackage;
-            ReadOnlySpan<byte> salt = pack.Slice(offset, rawSettings.SaltSize);
-            offset += rawSettings.SaltSize;
-            ReadOnlySpan<byte> nonce = pack.Slice(offset, rawSettings.NonceSize);
-            offset += rawSettings.NonceSize;
-            ReadOnlySpan<byte> tag = pack.Slice(offset, rawSettings.TagSize);
-            offset += rawSettings.TagSize;
+            int offset = PackageHeader.Size;
+            ReadOnlySpan<byte> pack = package;
+            ReadOnlySpan<byte> salt = pack.Slice(offset, settings.SaltSize);
+            offset += settings.SaltSize;
+            ReadOnlySpan<byte> nonce = pack.Slice(offset, settings.NonceSize);
+            offset += settings.NonceSize;
+            ReadOnlySpan<byte> tag = pack.Slice(offset, settings.TagSize);
+            offset += settings.TagSize;
             ReadOnlySpan<byte> cipherText = pack.Slice(offset);
 
             // Derive the decryption key using HKDF
-            ushort keyVersion = (ushort)((pack[1] << 8) | pack[2]);
             keyBytes = keyProvider.GetCryptKey(keyVersion);
-            HKDF.DeriveKey(rawSettings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
+            HKDF.DeriveKey(settings.KdfHashAlgorithm, keyBytes, derivedKey, salt, ReadOnlySpan<byte>.Empty);
 
-            // Get engine instance to validate the parameters (this will throw if parameters are invalid)
+            // Decrypt and verify the authentication tag (throws on tampering)
             decryptedData = new byte[cipherText.Length];
-            using (ICryptEngine engine = CryptEngineFactory.Create(rawSettings.EngineType, derivedKey, rawSettings.TagSize))
+            using (ICryptEngine engine = CryptEngineFactory.Create(settings.EngineType, derivedKey, settings.TagSize))
             {
                 if (!string.IsNullOrWhiteSpace(associatedData))
                 {
@@ -147,8 +126,7 @@ public class CryptService(
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);
-            bool requiresRotation = strategyId != _options.TargetCryptStrategyId || keyVersion != _options.TargetCryptKeyVersion;
-            return new DecryptResultSnapshot(plainText, requiresRotation, inputCipherText.Substring(0, _base64HeaderOffset));
+            return new DecryptResultSnapshot(plainText, IsRotationRequired(strategyId, keyVersion), PackageHeader.GetBase64Header(inputCipherText));
         }
         catch (AuthenticationTagMismatchException)
         {
@@ -161,29 +139,39 @@ public class CryptService(
             if (keyBytes != null) CryptographicOperations.ZeroMemory(keyBytes);
         }
     }
+    public bool RequiresRotation(string cipherText)
+    {
+        var (_, strategyId, keyVersion, _) = ParsePackage(cipherText);
+        return IsRotationRequired(strategyId, keyVersion);
+    }
     /* */
 
     // === PRIVATE METHODS === /* */
-    // Format of the package: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] ...
-    private void PackageMinLengthValidate(byte[] fullCipherText, CryptStrategySnapshot settings)
+    private (byte[] Package, byte StrategyId, ushort KeyVersion, CryptStrategySnapshot Settings) ParsePackage(string cipherText)
     {
-        // Check if the package is long enough to contain the header
-        int minLength = _base64HeaderOffset + settings.SaltSize + settings.NonceSize + settings.TagSize;
-        if (fullCipherText.Length < minLength)
+        // Decode the package and read its header
+        byte[] package = PackageHeader.Decode(cipherText);
+        byte strategyId = PackageHeader.ReadStrategyId(package);
+        ushort keyVersion = PackageHeader.ReadKeyVersion(package);
+
+        // Validate that the package has enough data to contain all required cryptographic components
+        var settings = CryptStrategyProvider.GetStrategy(strategyId);
+        if (package.Length < GetMinPackageLength(settings))
             throw new GlitchCryptException("Payload is missing required cryptographic components.");
+
+        return (package, strategyId, keyVersion, settings);
     }
-    private int GetCipherTextLength(int plaintextLength, CipherEngineType engineType)
+    private bool IsRotationRequired(byte strategyId, ushort keyVersion)
+        => strategyId != _options.TargetCryptStrategyId || keyVersion != _options.TargetCryptKeyVersion;
+    // Format of the package: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
+    private static int GetMinPackageLength(CryptStrategySnapshot settings)
+        => PackageHeader.Size + settings.SaltSize + settings.NonceSize + settings.TagSize;
+    private static int GetCipherTextLength(int plaintextLength, CipherEngineType engineType)
         => engineType switch
         {
             CipherEngineType.AesGcm => plaintextLength, // AES-GCM does not expand the ciphertext (tag is separate)
             CipherEngineType.ChaCha20Poly1305 => plaintextLength, // ChaCha20-Poly1305 also does not expand the ciphertext (tag is separate)
             _ => throw new GlitchCryptException("Unsupported cipher engine type.")
         };
-    private int GetTotalPackageLength(int cipherTextLength, CryptStrategySnapshot settings) => _bytesHeaderOffset + settings.SaltSize + settings.NonceSize + settings.TagSize + cipherTextLength;
-    private byte[] FromBase64String(string base64)
-    {
-        try { return Convert.FromBase64String(base64); }
-        catch (FormatException) { throw new GlitchCryptException("Invalid hashed package format. Must be a valid Base64 string."); }
-    }
     /* */
 }

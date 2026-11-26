@@ -40,7 +40,6 @@ public class BlindIndexVersion1Sha256Test: BlindIndexServiceTestBase
     {
         // Arrange
         _options.TargetPepperKeyVersion = 100;
-        _options.LegacyPepperKeyVersions = new ushort[] { 99, 98 };
 
         SetupPepperKey(100, Encoding.UTF8.GetBytes("pepper-100"));
         SetupPepperKey(99, Encoding.UTF8.GetBytes("pepper-99"));

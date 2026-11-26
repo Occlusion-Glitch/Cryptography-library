@@ -56,13 +56,7 @@ public class HashVersion1Pbkdf2Tests() : HashServiceVersionTestBase(1)
         var upgradedOptions = Options.Create(new GlitchCryptOptions
         {
             TargetHashStrategyId = 20,
-            TargetPepperKeyVersion = 1,
-            Argon2Options = new Argon2Options
-            {
-                MemorySizeKiB = 4096,
-                Iterations = 3,
-                DegreeOfParallelism = 1
-            }
+            TargetPepperKeyVersion = 1
         });
 
         var upgradedService = new HashService(upgradedOptions, _keyProviderMock.Object);

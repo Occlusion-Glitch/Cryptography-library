@@ -24,5 +24,13 @@ public interface IBlindIndexService
     /// <param name="plainText">The raw data to index for storage.</param>
     /// <returns>A snapshot of the primary searchable index that meets current security standards.</returns>
     BlindIndexSnapshot GenerateTargetBlindIndex(string plainText);
+
+    /// <summary>
+    /// Checks whether a stored blind index was produced with an outdated strategy or pepper version.
+    /// Use it after a record is found to decide whether its index should be regenerated with <see cref="GenerateTargetBlindIndex"/>.
+    /// </summary>
+    /// <param name="fullBlindIndex">The full blind index (including header) stored in the database.</param>
+    /// <returns><c>true</c> if the index does not match the current target strategy and pepper version.</returns>
+    bool RequiresRotation(string fullBlindIndex);
     /* */
 }

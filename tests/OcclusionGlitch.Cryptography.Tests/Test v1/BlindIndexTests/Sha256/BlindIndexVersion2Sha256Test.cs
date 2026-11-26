@@ -46,8 +46,6 @@ public class BlindIndexVersion2Sha256Test : BlindIndexServiceTestBase
     public void GenerateSearchIndices_WithLegacyKeys_ShouldHandleTruncatedHash()
     {
         // Arrange
-        _options.LegacyPepperKeyVersions = new ushort[] { 99, 98 };
-
         SetupPepperKey(_options.TargetPepperKeyVersion, Encoding.UTF8.GetBytes("pepper-1"));
         SetupPepperKey(99, Encoding.UTF8.GetBytes("pepper-99"));
         SetupPepperKey(98, Encoding.UTF8.GetBytes("pepper-98"));

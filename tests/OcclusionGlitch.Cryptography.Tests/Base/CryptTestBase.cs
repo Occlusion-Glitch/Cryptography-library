@@ -123,8 +123,7 @@ public abstract class CryptTestBase
     // Helper methods to validate package structure and content
     protected bool IsPackageMinLengthValid(string cipherText, int saltSize, int nonceSize, int tagSize)
     {
-        var (isValid, fullPackage) = FromBase64String(cipherText);
-        if (!isValid) return false;
+        var fullPackage = Convert.FromBase64String(cipherText);
 
         // Check if the package is long enough to contain the header
         int minLength = _base64HeaderOffset + saltSize + nonceSize + tagSize;
@@ -133,8 +132,7 @@ public abstract class CryptTestBase
     // Helper method to validate the package header (strategy ID and key version)
     protected bool IsPackageHeaderValid(string cipherTextBase64, byte strategyId, ushort keyVersion)
     {
-        var (isValid, fullPackage) = FromBase64String(cipherTextBase64);
-        if (!isValid) return false;
+        var fullPackage = Convert.FromBase64String(cipherTextBase64);
 
         // Check if the package is long enough to contain the header
         if (fullPackage.Length < _base64HeaderOffset) return false;
@@ -145,14 +143,6 @@ public abstract class CryptTestBase
     }
     // Helper method to create an instance of the CryptService with mocked dependencies
     protected CryptService GetCryptService(IOptions<GlitchCryptOptions> options, IKeyProvider keyProvider) => new CryptService(options, keyProvider);
-    // Helper method to decode Base64 and handle exceptions gracefully
-    protected (bool, byte[]) FromBase64String(string base64)
-    {
-        try { return (true, Convert.FromBase64String(base64)); }
-        catch { }
-
-        return (false, Array.Empty<byte>());
-    }
     // Helper method to generate a large string of specified size in megabytes (for performance testing)
     protected string GenerateLargeString(int sizeInMb)
     {
@@ -168,20 +158,15 @@ public abstract class CryptTestBase
     [Theory]
     [MemberData(nameof(ValidPlainTexts))]
     // Перевірка що шифрування валідного plain text генерує пакет, який відповідає мінімальним вимогам до структури (header + salt + nonce + tag)
-    public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid(string plainText, string associatedData)
+    public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid(string plainText, string _)
     {
-        try
-        {
-            // Encrypt the plain text and get the cipher result
-            var cipherResult = _defaultCryptService.EncryptTarget(plainText);
+        // Encrypt the plain text and get the cipher result
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText);
 
-            // Act
-            string cipherText = cipherResult.FullCipher;
-            Assert.NotEmpty(cipherText);
-            if (!IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize))
-                Assert.Fail("Cipher text does not meet minimum length requirements for a valid package.");
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        string cipherText = cipherResult.FullCipher;
+        Assert.NotEmpty(cipherText);
+        Assert.True(IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize), "Cipher text does not meet minimum length requirements.");
     }
 
     [Theory]
@@ -189,37 +174,29 @@ public abstract class CryptTestBase
     // Перевірка що шифрування валідного plain text з associated data генерує пакет, який відповідає мінімальним вимогам до структури (header + salt + nonce + tag)
     public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
-        try
-        {
-            // Encrypt the plain text and get the cipher result
-            var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData!);
+        // Encrypt the plain text and get the cipher result
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
 
-            // Act
-            string cipherText = cipherResult.FullCipher;
-            Assert.NotEmpty(cipherText);
-            if (!IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize))
-                Assert.Fail("Cipher text does not meet minimum length requirements for a valid package.");
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        string cipherText = cipherResult.FullCipher;
+        Assert.NotEmpty(cipherText);
+        if (!IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize))
+            Assert.Fail("Cipher text does not meet minimum length requirements for a valid package.");
     }
 
     [Theory]
     [MemberData(nameof(ValidPlainTexts))]
     // Перевірка що шифрування валідного plain text генерує пакет, який містить правильний header з очікуваним strategy ID та key version
-    public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid(string plainText, string associatedData)
+    public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid(string plainText, string _)
     {
-        try
-        {
-            // Encrypt the plain text and get the cipher result
-            var cipherResult = _defaultCryptService.EncryptTarget(plainText!);
+        // Encrypt the plain text and get the cipher result
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText!);
 
-            // Act
-            string cipherText = cipherResult.FullCipher;
-            Assert.NotEmpty(cipherText);
-            if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
-                Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        string cipherText = cipherResult.FullCipher;
+        Assert.NotEmpty(cipherText);
+        if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
+            Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
     }
 
     [Theory]
@@ -227,17 +204,13 @@ public abstract class CryptTestBase
     // Перевірка що шифрування валідного plain text з associated data генерує пакет, який містить правильний header з очікуваним strategy ID та key version
     public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
-        try
-        {
-            // Encrypt the plain text and get the cipher result
-            var cipherResult = _defaultCryptService.EncryptTarget(plainText!, associatedData!);
-            // Act
-            string cipherText = cipherResult.FullCipher;
-            Assert.NotEmpty(cipherText);
-            if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
-                Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Encrypt the plain text and get the cipher result
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText!, associatedData!);
+        // Act
+        string cipherText = cipherResult.FullCipher;
+        Assert.NotEmpty(cipherText);
+        if (!IsPackageHeaderValid(cipherText, _defaultStrategyId, _defaultKeyVersionDefault))
+            Assert.Fail("Cipher text header does not contain the expected strategy ID and key version.");
     }
 
     [Fact]
@@ -246,17 +219,12 @@ public abstract class CryptTestBase
     {
         // Plain texts for testing
         string plainText = "Same plain text";
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText);
 
-        try
-        {
-            var cipherResult1 = _defaultCryptService.EncryptTarget(plainText);
-            var cipherResult2 = _defaultCryptService.EncryptTarget(plainText);
-
-            // Act
-            Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-            Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -266,15 +234,12 @@ public abstract class CryptTestBase
         // Plain text and associated data for testing
         string plainText = "Same plain text";
         string associatedData = "Same associated data";
-        try
-        {
-            var cipherResult1 = _defaultCryptService.EncryptTarget(plainText, associatedData);
-            var cipherResult2 = _defaultCryptService.EncryptTarget(plainText, associatedData);
-            // Act
-            Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-            Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        // Act
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -285,16 +250,12 @@ public abstract class CryptTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        try
-        {
-            var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1);
-            var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2);
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2);
 
-            // Act
-            Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-            Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -307,16 +268,12 @@ public abstract class CryptTestBase
         string plainText2 = "Same plain text 2";
         string associatedData2 = "associated-data-2";
 
-        try
-        {
-            var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData1);
-            var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData2);
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData1);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData2);
 
-            // Act
-            Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-            Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
     }
 
     [Fact]
@@ -328,16 +285,12 @@ public abstract class CryptTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        try
-        {
-            var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData);
-            var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData);
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData);
 
-            // Act
-            Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
-            Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
-        }
-        catch (Exception ex) { Assert.Fail($"Encryption threw an unexpected exception: {ex.Message}"); }
+        // Act
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+        Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
     }
 
     // === TESTS (ENCRYPTION INVALID EXPECTATIONS) ===
@@ -348,6 +301,135 @@ public abstract class CryptTestBase
     {
         // Act & Assert
         Assert.Throws<GlitchCryptException>(() => _defaultCryptService.EncryptTarget(invalidText!));
+    }
+    #endregion /* */
+
+    #region === TEST (ENCRYPTION-DECRYPTION CONSISTENCY) === /* */
+    // === TESTS (ENCRYPTION-DECRYPTION CONSISTENCY) ===
+    [Theory]
+    [MemberData(nameof(ValidPlainTexts))]
+    // Перевірка що шифрування та наступне розшифрування валідного plain text повертає оригінальний plain text
+    public void EncryptAndDecrypt_ShouldRestoreOriginalTextCorrectly(string expectedText, string _)
+    {
+        // Arrange & Act
+        var cipherResult = _defaultCryptService.EncryptTarget(expectedText);
+        var decryptResult = _defaultCryptService.Decrypt(cipherResult.FullCipher);
+
+        // Assert
+        Assert.Equal(expectedText, decryptResult.PlainText);
+    }
+
+    [Theory]
+    [MemberData(nameof(ValidPlainTexts))]
+    // Перевірка що шифрування та наступне розшифрування валідного plain text з associated data повертає оригінальний plain text
+    public void EncryptAndDecrypt_ShouldRestoreOriginalText_WhenAssociatedDataMatches(string plainText, string associatedData)
+    {
+        // Act
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        var decryptResult = _defaultCryptService.Decrypt(cipherResult.FullCipher, associatedData);
+
+        // Assert
+        Assert.Equal(plainText, decryptResult.PlainText);
+    }
+
+    [Fact]
+    // Перевірка що шифрування та наступне розшифрування різного plain text з однаковим associated data не повертає оригінальний plain text
+    public void Encrypt_WithSameAssociatedData_ShouldProduceDifferentCiphersAndDecryptCorrectly()
+    {
+        // Arrange
+        string associatedData = "Same associated data";
+        string plainText1 = "Some text";
+        string plainText2 = "Text 2";
+
+        // Act
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData);
+        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData);
+
+        var decryptResult1 = _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData);
+        var decryptResult2 = _defaultCryptService.Decrypt(cipherResult2.FullCipher, associatedData);
+
+        // Assert
+        // Перевіряємо, що шифротексти різні (це важливо для безпеки)
+        Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
+
+        // Перевіряємо точність відновлення даних
+        Assert.Equal(plainText1, decryptResult1.PlainText);
+        Assert.Equal(plainText2, decryptResult2.PlainText);
+    }
+
+    [Fact]
+    // Перевірка цілісності Associated Data: навіть мінімальна зміна в AD має призводити до помилки дешифрування
+    public void Decrypt_ShouldThrowException_WhenAssociatedDataIsTampered()
+    {
+        // Arrange
+        string plainText = "Sensitive data";
+        string originalAd = "user-session-12345";
+
+        // 1. Шифруємо з оригінальним AD
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText, originalAd);
+
+        // 2. Створюємо "зіпсований" AD (змінюємо всього один символ або біт)
+        // Наприклад, міняємо '5' на '6' у кінці рядка
+        string tamperedAd = originalAd.Substring(0, originalAd.Length - 1) + "6";
+
+        // Act & Assert
+        // Навіть якщо FullCipher ідеально правильний, зміна AD робить пакет невалідним
+        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(cipherResult.FullCipher, tamperedAd));
+    }
+
+    [Fact]
+    // Перевірка що шифрування та наступне розшифрування з неправильним associated data викликає GlitchCryptException
+    public void Decrypt_WithWrongAssociatedData_ShouldThrowException()
+    {
+        // Arrange
+        string associatedData1 = "Associated data 1";
+        string associatedData2 = "Associated data 2-123";
+        string plainText = "Some text";
+
+        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText, associatedData1);
+
+        // Act & Assert
+
+        // 1. Перевіряємо, що при зміні AD дешифрування неможливе (основна мета тесту)
+        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData2));
+
+        // 2. Перевіряємо, що з правильним AD все працює
+        var decryptResult = _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData1);
+        Assert.Equal(plainText, decryptResult.PlainText);
+    }
+
+    [Fact]
+    // Перевірка що шифрування та наступне розшифрування з пошкодженим cipher text (змінений байт) викликає GlitchCryptException
+    public void Decrypt_ShouldThrowException_WhenPackageIntegrityIsCompromised()
+    {
+        // Arrange
+        string plainText = "Top secret information";
+        string associatedData = "context-id-42";
+
+        // 1. Отримуємо валідний пакет
+        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
+
+        // 2. Декодуємо Base64 у масив байтів для маніпуляцій
+        byte[] packageBytes = Convert.FromBase64String(cipherResult.FullCipher);
+
+        // 3. Змінюємо останній байт (це гарантовано частина Tag або CipherText)
+        // Використовуємо XOR, щоб просто інвертувати один біт
+        packageBytes[^1] ^= 0x01;
+
+        // 4. Кодуємо назад у Base64
+        string tamperedCipher = Convert.ToBase64String(packageBytes);
+
+        // Act & Assert
+        // Система має розпізнати, що дані були змінені, і викинути GlitchCryptException
+        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(tamperedCipher, associatedData));
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidCipherTexts))]
+    // Перевірка що спроба дешифрування невалідного шифротексту (null, empty, whitespace, не Base64, або Base64 але з неправильною структурою пакету) викликає GlitchCryptException
+    public void Decrypt_ShouldThrowException_WhenCipherTextIsMalformed(string invalidCipher)
+    {
+        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(invalidCipher));
     }
     #endregion /* */
     /* */

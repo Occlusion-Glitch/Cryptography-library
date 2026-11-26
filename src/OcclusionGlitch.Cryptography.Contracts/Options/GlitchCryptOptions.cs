@@ -9,7 +9,7 @@ public class GlitchCryptOptions
     /// <summary> Gets or sets the target strategy ID for cryptographic hashing. Determines the active algorithm suite for password or data hashing. </summary>
     public byte TargetHashStrategyId { get; set; } = 20;
     /// <summary> Gets or sets the target strategy ID for blind index generation. Ensures consistent searchability across encrypted datasets using the active protocol. </summary>
-    public byte TargetBlindIndexStrategyId { get; set; } = 20;
+    public byte TargetBlindIndexStrategyId { get; set; } = 2;
 
     // === PROPERTIES (KEY MANAGEMENT) ===
     /* * Key versions define which specific cryptographic keys from the storage are currently active.
@@ -20,11 +20,13 @@ public class GlitchCryptOptions
     public ushort TargetCryptKeyVersion { get; set; } = 1;
     /// <summary> Gets or sets the active pepper key version used in hashing and blind indexing. This version is used for all newly generated hashes. </summary>
     public ushort TargetPepperKeyVersion { get; set; } = 1;
-    /// <summary>Gets or sets the collection of legacy pepper key versions still supported for verification. Allows the system to validate existing blind indexes created with previous keys without immediate re-indexing.</summary>
-    public ushort[] LegacyPepperKeyVersions { get; set; } = Array.Empty<ushort>();
 
-    // === PROPERTIES (OTHER) ===
-    /// <summary> Optional configuration for the Argon2 hashing algorithm. If null, default system parameters or alternative providers will be used. </summary>
-    public Argon2Options? Argon2Options { get; set; } = null;
+    // === PROPERTIES (ROTATION) ===
+    /// <summary>
+    /// Gets or sets the legacy blind index versions (strategy + pepper pairs) that may still exist in storage.
+    /// Search queries include an index for each of them, so records remain findable until they are rotated to the target version.
+    /// Remove a version from this list once no stored index uses it anymore.
+    /// </summary>
+    public BlindIndexVersionOptions[] LegacyBlindIndexVersions { get; set; } = [];
     /* */
 }

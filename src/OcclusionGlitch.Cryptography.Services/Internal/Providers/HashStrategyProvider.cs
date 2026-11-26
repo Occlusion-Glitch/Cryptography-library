@@ -30,7 +30,7 @@ internal static class HashStrategyProvider
             // ID 20: Argon2id (Memory-Hard)
             // 3 iterations, 32 MiB memory, parallelism 1. Superior protection against GPU cracking.
             // Hash: 256-bit, Salt: 128-bit
-            { 20, new HashStrategySnapshot(HasherEngineType.Argon2id, HashAlgorithmName.SHA256, 3, (256 / 8), (128 / 8), new HashSettingsArgon2Snapshot(memorySizeKb: 32768, parallelism: 1, iterations: 3)) }
+            { 20, new HashStrategySnapshot(HasherEngineType.Argon2id, HashAlgorithmName.SHA256, 3, (256 / 8), (128 / 8), new HashSettingsArgon2Snapshot(memorySizeKb: (32 * 1024), parallelism: 1, iterations: 3)) }
 
             // ... other versions Argon2id-based versions could be added here ...
 

@@ -14,29 +14,29 @@ public class KeyOwnershipTests
     // === HELPERS === /* */
     private sealed class CachingKeyProvider : IKeyProvider
     {
-        public readonly byte[] CryptKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+        public readonly byte[] EncryptionKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
         public readonly byte[] PepperKey = Enumerable.Range(101, 32).Select(i => (byte)i).ToArray();
-        public byte[] GetCryptKey(ushort keyVersion) => CryptKey;   // cached array, no copy
+        public byte[] GetEncryptionKey(ushort keyVersion) => EncryptionKey;   // cached array, no copy
         public byte[] GetPepperKey(ushort keyVersion) => PepperKey; // cached array, no copy
     }
-    private static readonly byte[] ExpectedCryptKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+    private static readonly byte[] ExpectedEncryptionKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
     private static readonly byte[] ExpectedPepperKey = Enumerable.Range(101, 32).Select(i => (byte)i).ToArray();
     /* */
 
     // === TESTS === /* */
     [Fact]
-    public void CryptService_DoesNotModifyProviderKey_AndKeepsWorkingAcrossCalls()
+    public void EncryptionService_DoesNotModifyProviderKey_AndKeepsWorkingAcrossCalls()
     {
         var provider = new CachingKeyProvider();
-        var service = new CryptService(Options.Create(new GlitchCryptOptions()), provider);
+        var service = new EncryptionService(Options.Create(new GlitchCryptOptions()), provider);
 
         var first = service.EncryptTarget("first").FullCipher;
         var second = service.EncryptTarget("second").FullCipher;
 
-        Assert.Equal(ExpectedCryptKey, provider.CryptKey);
+        Assert.Equal(ExpectedEncryptionKey, provider.EncryptionKey);
         Assert.Equal("first", service.Decrypt(first).PlainText);
         Assert.Equal("second", service.Decrypt(second).PlainText);
-        Assert.Equal(ExpectedCryptKey, provider.CryptKey);
+        Assert.Equal(ExpectedEncryptionKey, provider.EncryptionKey);
     }
 
     [Fact]

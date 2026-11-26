@@ -9,7 +9,7 @@ using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
 
 namespace OcclusionGlitch.Cryptography.Tests.Base;
 
-public abstract class CryptTestBase
+public abstract class EncryptionTestBase
 {
     /* Base class for all cryptographic tests.
      * Pacakge structure: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
@@ -22,10 +22,10 @@ public abstract class CryptTestBase
     protected const int _bytesHeaderOffset = 3; // Number of bytes used for strategy ID and key version in the package header
     // === PROPERTIES (GENERAL) ===
     protected readonly byte _defaultStrategyId; // Default strategy ID for tests
-    internal readonly CryptStrategySnapshot _cryptStrategySnapshot;
+    internal readonly EncryptionStrategySnapshot _encryptionStrategySnapshot;
     protected readonly ushort _defaultKeyVersionDefault; // Default key version for tests
     protected readonly GlitchCryptOptions _options;
-    protected readonly CryptService _defaultCryptService;
+    protected readonly EncryptionService _defaultEncryptionService;
     // === PROPERTIES (MOCKS) ===
     protected readonly Mock<IKeyProvider> _defaultKeyProviderMock;
     protected readonly Mock<IOptions<GlitchCryptOptions>> _defaultOptionsMock;
@@ -96,26 +96,26 @@ public abstract class CryptTestBase
     /* */
 
     // === CONSTRUCTORS === /* */
-    protected CryptTestBase(byte strategyId, ushort keyVersion, int keySize)
+    protected EncryptionTestBase(byte strategyId, ushort keyVersion, int keySize)
     {
         // Initialize default strategy ID and key version for tests
         _defaultStrategyId = strategyId;
-        _cryptStrategySnapshot = CryptStrategyProvider.GetStrategy(strategyId);
+        _encryptionStrategySnapshot = EncryptionStrategyProvider.GetStrategy(strategyId);
         _defaultKeyVersionDefault = keyVersion;
         _options = new GlitchCryptOptions
         {
-            TargetCryptStrategyId = strategyId,
-            TargetCryptKeyVersion = keyVersion,
+            TargetEncryptionStrategyId = strategyId,
+            TargetEncryptionKeyVersion = keyVersion,
         };
 
         // Mocking the options and key provider for tests
         _defaultOptionsMock = new Mock<IOptions<GlitchCryptOptions>>();
         _defaultOptionsMock.Setup(o => o.Value).Returns(_options);
         _defaultKeyProviderMock = new Mock<IKeyProvider>();
-        _defaultKeyProviderMock.Setup(x => x.GetCryptKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Range(v, keySize).Select(i => (byte)i).ToArray()); // non-zero, distinct per version
+        _defaultKeyProviderMock.Setup(x => x.GetEncryptionKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Range(v, keySize).Select(i => (byte)i).ToArray()); // non-zero, distinct per version
 
-        // Create an instance of the CryptService with mocked dependencies
-        _defaultCryptService = new CryptService(_defaultOptionsMock.Object, _defaultKeyProviderMock.Object);
+        // Create an instance of the EncryptionService with mocked dependencies
+        _defaultEncryptionService = new EncryptionService(_defaultOptionsMock.Object, _defaultKeyProviderMock.Object);
     }
     /* */
 
@@ -141,8 +141,8 @@ public abstract class CryptTestBase
         ushort _keyVersion = (ushort)((fullPackage[1] << 8) | fullPackage[2]);
         return fullPackage[0] == strategyId && _keyVersion == keyVersion;
     }
-    // Helper method to create an instance of the CryptService with mocked dependencies
-    protected CryptService GetCryptService(IOptions<GlitchCryptOptions> options, IKeyProvider keyProvider) => new CryptService(options, keyProvider);
+    // Helper method to create an instance of the EncryptionService with mocked dependencies
+    protected EncryptionService GetEncryptionService(IOptions<GlitchCryptOptions> options, IKeyProvider keyProvider) => new EncryptionService(options, keyProvider);
     // Helper method to generate a large string of specified size in megabytes (for performance testing)
     protected string GenerateLargeString(int sizeInMb)
     {
@@ -161,12 +161,12 @@ public abstract class CryptTestBase
     public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid(string plainText, string _)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText);
 
         // Act
         string cipherText = cipherResult.FullCipher;
         Assert.NotEmpty(cipherText);
-        Assert.True(IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize), "Cipher text does not meet minimum length requirements.");
+        Assert.True(IsPackageMinLengthValid(cipherText, _encryptionStrategySnapshot.SaltSize, _encryptionStrategySnapshot.NonceSize, _encryptionStrategySnapshot.TagSize), "Cipher text does not meet minimum length requirements.");
     }
 
     [Theory]
@@ -175,12 +175,12 @@ public abstract class CryptTestBase
     public void Encrypt_ShouldProduceValidPackage_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
 
         // Act
         string cipherText = cipherResult.FullCipher;
         Assert.NotEmpty(cipherText);
-        if (!IsPackageMinLengthValid(cipherText, _cryptStrategySnapshot.SaltSize, _cryptStrategySnapshot.NonceSize, _cryptStrategySnapshot.TagSize))
+        if (!IsPackageMinLengthValid(cipherText, _encryptionStrategySnapshot.SaltSize, _encryptionStrategySnapshot.NonceSize, _encryptionStrategySnapshot.TagSize))
             Assert.Fail("Cipher text does not meet minimum length requirements for a valid package.");
     }
 
@@ -190,7 +190,7 @@ public abstract class CryptTestBase
     public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid(string plainText, string _)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText!);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText!);
 
         // Act
         string cipherText = cipherResult.FullCipher;
@@ -205,7 +205,7 @@ public abstract class CryptTestBase
     public void Encrypt_ShouldIncludeCorrectHeader_WhenPlainTextIsValid_WithAssociatedData(string plainText, string associatedData)
     {
         // Encrypt the plain text and get the cipher result
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText!, associatedData!);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText!, associatedData!);
         // Act
         string cipherText = cipherResult.FullCipher;
         Assert.NotEmpty(cipherText);
@@ -219,8 +219,8 @@ public abstract class CryptTestBase
     {
         // Plain texts for testing
         string plainText = "Same plain text";
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -235,8 +235,8 @@ public abstract class CryptTestBase
         string plainText = "Same plain text";
         string associatedData = "Same associated data";
 
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText, associatedData);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
         Assert.Equal(cipherResult1.Header, cipherResult2.Header); // Header should be the same since strategy ID and key version are the same
@@ -250,8 +250,8 @@ public abstract class CryptTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -268,8 +268,8 @@ public abstract class CryptTestBase
         string plainText2 = "Same plain text 2";
         string associatedData2 = "associated-data-2";
 
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData1);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData2);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData1);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData2);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -285,8 +285,8 @@ public abstract class CryptTestBase
         string plainText1 = "Same plain text 1";
         string plainText2 = "Same plain text 2";
 
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData);
 
         // Act
         Assert.NotEqual(cipherResult1.FullCipher, cipherResult2.FullCipher);
@@ -300,7 +300,7 @@ public abstract class CryptTestBase
     public void Encrypt_ShouldThrowException_WhenPlainTextIsInvalid(string? invalidText)
     {
         // Act & Assert
-        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.EncryptTarget(invalidText!));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.EncryptTarget(invalidText!));
     }
     #endregion /* */
 
@@ -312,8 +312,8 @@ public abstract class CryptTestBase
     public void EncryptAndDecrypt_ShouldRestoreOriginalTextCorrectly(string expectedText, string _)
     {
         // Arrange & Act
-        var cipherResult = _defaultCryptService.EncryptTarget(expectedText);
-        var decryptResult = _defaultCryptService.Decrypt(cipherResult.FullCipher);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(expectedText);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher);
 
         // Assert
         Assert.Equal(expectedText, decryptResult.PlainText);
@@ -325,8 +325,8 @@ public abstract class CryptTestBase
     public void EncryptAndDecrypt_ShouldRestoreOriginalText_WhenAssociatedDataMatches(string plainText, string associatedData)
     {
         // Act
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
-        var decryptResult = _defaultCryptService.Decrypt(cipherResult.FullCipher, associatedData);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult.FullCipher, associatedData);
 
         // Assert
         Assert.Equal(plainText, decryptResult.PlainText);
@@ -342,11 +342,11 @@ public abstract class CryptTestBase
         string plainText2 = "Text 2";
 
         // Act
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText1, associatedData);
-        var cipherResult2 = _defaultCryptService.EncryptTarget(plainText2, associatedData);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText1, associatedData);
+        var cipherResult2 = _defaultEncryptionService.EncryptTarget(plainText2, associatedData);
 
-        var decryptResult1 = _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData);
-        var decryptResult2 = _defaultCryptService.Decrypt(cipherResult2.FullCipher, associatedData);
+        var decryptResult1 = _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData);
+        var decryptResult2 = _defaultEncryptionService.Decrypt(cipherResult2.FullCipher, associatedData);
 
         // Assert
         // Перевіряємо, що шифротексти різні (це важливо для безпеки)
@@ -366,7 +366,7 @@ public abstract class CryptTestBase
         string originalAd = "user-session-12345";
 
         // 1. Шифруємо з оригінальним AD
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText, originalAd);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, originalAd);
 
         // 2. Створюємо "зіпсований" AD (змінюємо всього один символ або біт)
         // Наприклад, міняємо '5' на '6' у кінці рядка
@@ -374,7 +374,7 @@ public abstract class CryptTestBase
 
         // Act & Assert
         // Навіть якщо FullCipher ідеально правильний, зміна AD робить пакет невалідним
-        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(cipherResult.FullCipher, tamperedAd));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult.FullCipher, tamperedAd));
     }
 
     [Fact]
@@ -386,15 +386,15 @@ public abstract class CryptTestBase
         string associatedData2 = "Associated data 2-123";
         string plainText = "Some text";
 
-        var cipherResult1 = _defaultCryptService.EncryptTarget(plainText, associatedData1);
+        var cipherResult1 = _defaultEncryptionService.EncryptTarget(plainText, associatedData1);
 
         // Act & Assert
 
         // 1. Перевіряємо, що при зміні AD дешифрування неможливе (основна мета тесту)
-        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData2));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData2));
 
         // 2. Перевіряємо, що з правильним AD все працює
-        var decryptResult = _defaultCryptService.Decrypt(cipherResult1.FullCipher, associatedData1);
+        var decryptResult = _defaultEncryptionService.Decrypt(cipherResult1.FullCipher, associatedData1);
         Assert.Equal(plainText, decryptResult.PlainText);
     }
 
@@ -407,7 +407,7 @@ public abstract class CryptTestBase
         string associatedData = "context-id-42";
 
         // 1. Отримуємо валідний пакет
-        var cipherResult = _defaultCryptService.EncryptTarget(plainText, associatedData);
+        var cipherResult = _defaultEncryptionService.EncryptTarget(plainText, associatedData);
 
         // 2. Декодуємо Base64 у масив байтів для маніпуляцій
         byte[] packageBytes = Convert.FromBase64String(cipherResult.FullCipher);
@@ -421,7 +421,7 @@ public abstract class CryptTestBase
 
         // Act & Assert
         // Система має розпізнати, що дані були змінені, і викинути GlitchCryptException
-        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(tamperedCipher, associatedData));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(tamperedCipher, associatedData));
     }
 
     [Theory]
@@ -429,7 +429,7 @@ public abstract class CryptTestBase
     // Перевірка що спроба дешифрування невалідного шифротексту (null, empty, whitespace, не Base64, або Base64 але з неправильною структурою пакету) викликає GlitchCryptException
     public void Decrypt_ShouldThrowException_WhenCipherTextIsMalformed(string invalidCipher)
     {
-        Assert.Throws<GlitchCryptException>(() => _defaultCryptService.Decrypt(invalidCipher));
+        Assert.Throws<GlitchCryptException>(() => _defaultEncryptionService.Decrypt(invalidCipher));
     }
     #endregion /* */
     /* */

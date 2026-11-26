@@ -16,9 +16,9 @@ public interface IKeyProvider
     /// Retrieves the encryption key associated with the specified version.
     /// This key is used for symmetric encryption/decryption processes.
     /// </summary>
-    /// <param name="keyVersion">The version of the key to retrieve (e.g., TargetCryptKeyVersion).</param>
+    /// <param name="keyVersion">The version of the key to retrieve (e.g., TargetEncryptionKeyVersion).</param>
     /// <returns>A byte array containing the raw encryption key.</returns>
-    byte[] GetCryptKey(ushort keyVersion);
+    byte[] GetEncryptionKey(ushort keyVersion);
 
     /// <summary>
     /// Retrieves the pepper key (secret salt) associated with the specified version.

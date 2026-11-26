@@ -13,9 +13,9 @@ namespace OcclusionGlitch.Cryptography.Services.Internal.KeyDerivation;
 internal static class KeyProviderExtensions
 {
     // === CLIENT METHODS === /* */
-    /// <summary>Returns the crypt key for the version, or throws <see cref="GlitchCryptException"/> if it is missing or empty.</summary>
-    public static ReadOnlySpan<byte> GetRequiredCryptKey(this IKeyProvider keyProvider, ushort keyVersion)
-        => GetRequired(() => keyProvider.GetCryptKey(keyVersion), "crypt", keyVersion);
+    /// <summary>Returns the encryption key for the version, or throws <see cref="GlitchCryptException"/> if it is missing or empty.</summary>
+    public static ReadOnlySpan<byte> GetRequiredEncryptionKey(this IKeyProvider keyProvider, ushort keyVersion)
+        => GetRequired(() => keyProvider.GetEncryptionKey(keyVersion), "encryption", keyVersion);
 
     /// <summary>Returns the pepper key for the version, or throws <see cref="GlitchCryptException"/> if it is missing or empty.</summary>
     public static ReadOnlySpan<byte> GetRequiredPepperKey(this IKeyProvider keyProvider, ushort keyVersion)

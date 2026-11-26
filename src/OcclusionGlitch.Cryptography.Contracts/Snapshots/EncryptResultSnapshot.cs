@@ -1,7 +1,7 @@
 ﻿namespace OcclusionGlitch.Cryptography.Contracts.Snapshots;
 
 /// <summary>Represents the result of an encryption operation. Contains the final encrypted package and the metadata header used during its creation.</summary>
-public readonly struct CryptResultSnapshot(string fullCipher, string header)
+public readonly struct EncryptResultSnapshot(string fullCipher, string header)
 {
     // === PROPERTIES === /* */
     /// <summary>Gets the complete cryptographic package. This string includes the header, initialization vector, and the encrypted payload, formatted for storage in the database.</summary>

@@ -17,7 +17,7 @@ public class DefaultsAndDomainSeparationTests
         var mock = new Mock<IKeyProvider>();
         // Return a fresh copy each call: services zero the returned buffer after use
         mock.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Returns(() => (byte[])Pepper.Clone());
-        mock.Setup(k => k.GetCryptKey(It.IsAny<ushort>())).Returns(() => new byte[32]);
+        mock.Setup(k => k.GetEncryptionKey(It.IsAny<ushort>())).Returns(() => new byte[32]);
         return mock;
     }
 

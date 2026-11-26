@@ -4,7 +4,7 @@
 /// Defines the contract for low-level cryptographic engines supporting Authenticated Encryption with Associated Data (AEAD).
 /// Operates directly on memory spans to ensure high performance and zero-allocation processing.
 /// </summary>
-internal interface ICryptEngine : IDisposable
+internal interface ICipherEngine : IDisposable
 {
     // === PROPERTIES === /* */
     /// <summary>

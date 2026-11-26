@@ -59,7 +59,7 @@ public static class GlitchCryptExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<GlitchCryptOptions>, KeyProviderRegistrationValidator>());
 
         // === SERVICES SECTION ===
-        services.TryAddSingleton<ICryptService, CryptService>();
+        services.TryAddSingleton<IEncryptionService, EncryptionService>();
         services.TryAddSingleton<IHashService, HashService>();
         services.TryAddSingleton<IBlindIndexService, BlindIndexService>();
         return new GlitchCryptBuilder(services);

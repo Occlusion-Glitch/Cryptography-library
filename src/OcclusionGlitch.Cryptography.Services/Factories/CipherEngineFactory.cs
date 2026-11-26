@@ -1,7 +1,7 @@
 ﻿using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Services.Interfaces;
 using OcclusionGlitch.Cryptography.Services.Internal.Enums;
-using OcclusionGlitch.Cryptography.Services.Engines.CryptEngines;
+using OcclusionGlitch.Cryptography.Services.Engines.CipherEngines;
 using System.Security.Cryptography;
 
 namespace OcclusionGlitch.Cryptography.Services.Factories;
@@ -9,18 +9,18 @@ namespace OcclusionGlitch.Cryptography.Services.Factories;
 /// <summary>
 /// A factory for creating instances of cryptographic engines based on the specified engine type.
 /// </summary>
-internal static class CryptEngineFactory
+internal static class CipherEngineFactory
 {
     // === FACTORY METHODS === /* */
     /// <summary>
-    /// Creates an instance of <see cref="ICryptEngine"/> for the specified algorithm.
+    /// Creates an instance of <see cref="ICipherEngine"/> for the specified algorithm.
     /// </summary>
     /// <param name="engineType">The type of cryptographic engine to create (e.g., AesGcm, ChaCha20Poly1305).</param>
     /// <param name="derivedKey">The symmetric key material used for encryption/decryption.</param>
     /// <param name="tagSize">The size, in bytes, of the authentication tag (used by engines like AES-GCM).</param>
-    /// <returns>An implementation of <see cref="ICryptEngine"/>.</returns>
+    /// <returns>An implementation of <see cref="ICipherEngine"/>.</returns>
     /// <exception cref="GlitchCryptException">Thrown when the engine type is unknown or not available on the current platform.</exception>
-    public static ICryptEngine Create(
+    public static ICipherEngine Create(
         CipherEngineType engineType,
         ReadOnlySpan<byte> derivedKey,
         int tagSize)

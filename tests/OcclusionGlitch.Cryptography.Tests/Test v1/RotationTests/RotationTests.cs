@@ -15,11 +15,11 @@ public class RotationTests
         var mock = new Mock<IKeyProvider>();
         // Different (but deterministic) key material per version; fresh copy each call because services zero it
         mock.Setup(k => k.GetPepperKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Repeat((byte)v, 32).ToArray());
-        mock.Setup(k => k.GetCryptKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Repeat((byte)v, 32).ToArray());
+        mock.Setup(k => k.GetEncryptionKey(It.IsAny<ushort>())).Returns((ushort v) => Enumerable.Repeat((byte)v, 32).ToArray());
         return mock.Object;
     }
     private static BlindIndexService BlindIndex(GlitchCryptOptions o) => new(Options.Create(o), CreateKeyProvider());
-    private static CryptService Crypt(GlitchCryptOptions o) => new(Options.Create(o), CreateKeyProvider());
+    private static EncryptionService Encryption(GlitchCryptOptions o) => new(Options.Create(o), CreateKeyProvider());
     private static HashService Hash(GlitchCryptOptions o) => new(Options.Create(o), CreateKeyProvider());
     /* */
 
@@ -87,23 +87,23 @@ public class RotationTests
         => Assert.Throws<GlitchCryptException>(() => BlindIndex(new GlitchCryptOptions()).RequiresRotation(invalid));
     /* */
 
-    // === CRYPT === /* */
+    // === ENCRYPTION === /* */
     [Fact]
-    public void Crypt_RequiresRotation_DetectsStrategyAndKeyChanges()
+    public void Encryption_RequiresRotation_DetectsStrategyAndKeyChanges()
     {
-        var cipher = Crypt(new GlitchCryptOptions { TargetCryptStrategyId = 2, TargetCryptKeyVersion = 1 }).EncryptTarget("data").FullCipher;
+        var cipher = Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 1 }).EncryptTarget("data").FullCipher;
 
-        Assert.False(Crypt(new GlitchCryptOptions { TargetCryptStrategyId = 2, TargetCryptKeyVersion = 1 }).RequiresRotation(cipher));
-        Assert.True(Crypt(new GlitchCryptOptions { TargetCryptStrategyId = 20, TargetCryptKeyVersion = 1 }).RequiresRotation(cipher));
-        Assert.True(Crypt(new GlitchCryptOptions { TargetCryptStrategyId = 2, TargetCryptKeyVersion = 2 }).RequiresRotation(cipher));
+        Assert.False(Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 1 }).RequiresRotation(cipher));
+        Assert.True(Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 20, TargetEncryptionKeyVersion = 1 }).RequiresRotation(cipher));
+        Assert.True(Encryption(new GlitchCryptOptions { TargetEncryptionStrategyId = 2, TargetEncryptionKeyVersion = 2 }).RequiresRotation(cipher));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("NotBase64!")]
     [InlineData("AgABAAAA")] // valid header (strategy 2), missing salt/nonce/tag
-    public void Crypt_RequiresRotation_ThrowsOnInvalidPackage(string invalid)
-        => Assert.Throws<GlitchCryptException>(() => Crypt(new GlitchCryptOptions()).RequiresRotation(invalid));
+    public void Encryption_RequiresRotation_ThrowsOnInvalidPackage(string invalid)
+        => Assert.Throws<GlitchCryptException>(() => Encryption(new GlitchCryptOptions()).RequiresRotation(invalid));
     /* */
 
     // === HASH === /* */

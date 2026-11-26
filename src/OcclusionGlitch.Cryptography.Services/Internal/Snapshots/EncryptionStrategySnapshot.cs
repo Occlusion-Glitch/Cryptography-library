@@ -7,7 +7,7 @@ namespace OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
 /// Represents a point-in-time snapshot of a cryptographic strategy's configuration.
 /// This immutable structure defines the specific algorithms and buffer sizes used for encryption.
 /// </summary>
-internal readonly struct CryptStrategySnapshot(
+internal readonly struct EncryptionStrategySnapshot(
     CipherEngineType engineType,
     HashAlgorithmName hashAlgorithm,
     int keySize,

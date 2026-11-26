@@ -31,6 +31,10 @@ public interface IBlindIndexService
     /// Generates every index the value may currently be stored under: the target index first, followed by one index per
     /// legacy version from <c>LegacyBlindIndexVersions</c>. Use the list directly in a query, e.g. <c>WHERE EmailIndex IN (...)</c>,
     /// then call <see cref="RequiresRotation"/> on the found record's index to decide whether to replace it with <see cref="CreateIndex"/>.
+    /// <para>
+    /// If the pepper key of a legacy version is unavailable, that version is skipped and an error is logged (once per version),
+    /// so a stale configuration entry does not break every search. A missing target pepper key still throws.
+    /// </para>
     /// </summary>
     /// <param name="plainText">The raw data (e.g., Email, Phone) to search for.</param>
     /// <param name="normalize">Whether to apply case- and whitespace-insensitive normalization. Must match the value used when the field was indexed.</param>

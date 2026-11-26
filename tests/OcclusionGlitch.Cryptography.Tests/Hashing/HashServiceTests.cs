@@ -35,6 +35,48 @@ public class HashServiceTests
     }
     /* */
 
+    // === TRY VERIFY === /* */
+    [Fact]
+    public void TryVerify_ReturnsTrue_AndReportsMatch()
+    {
+        var service = Service();
+        var hash = service.Hash("password");
+
+        Assert.True(service.TryVerify("password", hash, out var match));
+        Assert.True(match.IsMatch);
+        Assert.True(service.TryVerify("wrong", hash, out var mismatch));
+        Assert.False(mismatch.IsMatch);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("NotBase64!")]
+    [InlineData("AQAB")]     // header only
+    [InlineData("AQABAAAA")] // valid header (strategy 1), wrong length
+    [InlineData("/wABAAAA")] // unknown strategy 255
+    public void TryVerify_ReturnsFalse_WhenStoredHashIsMalformed(string? storedHash)
+    {
+        Assert.False(Service().TryVerify("password", storedHash!, out var result));
+        Assert.Equal(default, result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void TryVerify_ReturnsFalse_WhenPlainTextIsEmpty(string? plainText)
+        => Assert.False(Service().TryVerify(plainText!, Service().Hash("password"), out _));
+
+    [Fact]
+    public void TryVerify_StillThrows_OnKeyProviderFailure()
+    {
+        var hash = Service().Hash("password");
+        var broken = Service(new TestKeyProvider(pepperKey: _ => throw new InvalidOperationException("vault down")));
+
+        Assert.Throws<GlitchCryptException>(() => broken.TryVerify("password", hash, out _));
+    }
+    /* */
+
     // === KEY PROVIDER === /* */
     [Fact]
     public void PepperProviderException_IsWrappedInGlitchCryptException()

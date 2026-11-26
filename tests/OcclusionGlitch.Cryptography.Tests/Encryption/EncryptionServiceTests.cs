@@ -88,6 +88,54 @@ public class EncryptionServiceTests
     }
     /* */
 
+    // === TRY DECRYPT === /* */
+    [Fact]
+    public void TryDecrypt_ReturnsTrue_ForValidPackage()
+    {
+        var service = Service();
+
+        Assert.True(service.TryDecrypt(service.Encrypt("data", "ctx"), out var result, "ctx"));
+        Assert.Equal("data", result.PlainText);
+        Assert.False(result.RequiresRotation);
+    }
+
+    [Fact]
+    public void TryDecrypt_ReturnsFalse_WhenAssociatedDataDoesNotMatch()
+    {
+        var service = Service();
+
+        Assert.False(service.TryDecrypt(service.Encrypt("data", "ctx"), out var result, "other"));
+        Assert.Equal(default, result);
+    }
+
+    [Fact]
+    public void TryDecrypt_ReturnsFalse_WhenPackageIsTampered()
+    {
+        var service = Service();
+        var tampered = PackageAssert.FlipBit(service.Encrypt("data"), index: -1);
+
+        Assert.False(service.TryDecrypt(tampered, out _));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("NotBase64!")]
+    [InlineData("AgABAAAA")] // valid header (strategy 2), missing salt/nonce/tag
+    [InlineData("/wABAAAA")] // unknown strategy 255
+    public void TryDecrypt_ReturnsFalse_WhenPackageIsMalformed(string? cipherText)
+        => Assert.False(Service().TryDecrypt(cipherText!, out _));
+
+    [Fact]
+    public void TryDecrypt_StillThrows_OnKeyProviderFailure()
+    {
+        var cipher = Service().Encrypt("data");
+        var broken = Service(new TestKeyProvider(encryptionKey: _ => throw new KeyNotFoundException("no such key")));
+
+        Assert.Throws<GlitchCryptException>(() => broken.TryDecrypt(cipher, out _));
+    }
+    /* */
+
     // === KEY PROVIDER === /* */
     [Fact]
     public void KeyProviderException_IsWrappedInGlitchCryptException()

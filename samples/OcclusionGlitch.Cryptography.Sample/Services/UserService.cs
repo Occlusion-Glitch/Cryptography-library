@@ -52,13 +52,15 @@ public sealed class UserService(
             return false;
         }
 
-        var (isMatch, requiresRotation) = hashing.Verify(password, user.PasswordHash);
+        // TryVerify: a corrupted value in the database means "login failed", not a server error
+        if (!hashing.TryVerify(password, user.PasswordHash, out var result))
+            return false;
 
         // A password hash can only be rotated here: this is the only moment the plain password is known
-        if (isMatch && requiresRotation)
+        if (result.IsMatch && result.RequiresRotation)
             user.PasswordHash = hashing.Hash(password);
 
-        return isMatch;
+        return result.IsMatch;
     }
 
     public string ReadEmail(UserRecord user)

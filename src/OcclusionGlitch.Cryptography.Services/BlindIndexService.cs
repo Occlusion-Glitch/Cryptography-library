@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Interfaces;
 using OcclusionGlitch.Cryptography.Contracts.Options;
@@ -9,18 +11,26 @@ using OcclusionGlitch.Cryptography.Services.Internal.Normalization;
 using OcclusionGlitch.Cryptography.Services.Internal.Packaging;
 using OcclusionGlitch.Cryptography.Services.Internal.Providers;
 using OcclusionGlitch.Cryptography.Services.Internal.Snapshots;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace OcclusionGlitch.Cryptography.Services;
 
+/// <param name="options">The library options.</param>
+/// <param name="keyProvider">Provides the pepper keys.</param>
+/// <param name="logger">Optional; receives an error when a legacy blind index version is skipped. Resolved automatically by DI when logging is configured.</param>
 public class BlindIndexService(
     IOptions<GlitchCryptOptions> options,
-    IKeyProvider keyProvider
+    IKeyProvider keyProvider,
+    ILogger<BlindIndexService>? logger = null
     ) : IBlindIndexService
 {
     // === PRIVATE PROPERTIES === /* */
     private readonly GlitchCryptOptions _options = options.Value;
+    private readonly ILogger _logger = (ILogger?)logger ?? NullLogger.Instance;
+    /// <summary>Legacy versions already reported as unavailable; each one is logged once per service instance to avoid flooding the log on every search.</summary>
+    private readonly ConcurrentDictionary<(byte StrategyId, ushort PepperKeyVersion), byte> _reportedUnavailableVersions = new();
     /* */
 
     // === CLIENT METHODS === /* */
@@ -43,8 +53,20 @@ public class BlindIndexService(
         // Add an index for every legacy (strategy + pepper) pair, skipping duplicates and the target pair itself
         var addedVersions = new HashSet<(byte, ushort)> { (_options.TargetBlindIndexStrategyId, _options.TargetPepperKeyVersion) };
         foreach (var legacy in _options.LegacyBlindIndexVersions ?? [])
-            if (legacy is not null && addedVersions.Add((legacy.StrategyId, legacy.PepperKeyVersion)))
+        {
+            if (legacy is null || !addedVersions.Add((legacy.StrategyId, legacy.PepperKeyVersion)))
+                continue;
+
+            try
+            {
                 indices.Add(ComputeIndex(canonicalText, legacy.StrategyId, legacy.PepperKeyVersion));
+            }
+            catch (GlitchCryptException ex)
+            {
+                // A legacy version whose pepper is gone must not break the whole search: skip it and report the misconfiguration
+                ReportUnavailableLegacyVersion(legacy.StrategyId, legacy.PepperKeyVersion, ex);
+            }
+        }
 
         return indices.AsReadOnly();
     }
@@ -56,6 +78,16 @@ public class BlindIndexService(
     /* */
 
     // === PRIVATE METHODS === /* */
+    private void ReportUnavailableLegacyVersion(byte strategyId, ushort pepperKeyVersion, GlitchCryptException exception)
+    {
+        if (!_reportedUnavailableVersions.TryAdd((strategyId, pepperKeyVersion), 0))
+            return;
+
+        _logger.LogError(exception,
+            "Legacy blind index version (strategy {StrategyId}, pepper key version {PepperKeyVersion}) was skipped because its pepper key is unavailable. " +
+            "Records indexed with this version cannot be found. Restore the key or remove the version from {OptionName}.",
+            strategyId, pepperKeyVersion, nameof(GlitchCryptOptions.LegacyBlindIndexVersions));
+    }
     private string ComputeIndex(string canonicalText, byte strategyId, ushort pepperKeyVersion)
     {
         // Get the blind index strategy settings for the requested strategy ID

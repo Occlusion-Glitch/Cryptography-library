@@ -29,6 +29,18 @@ public interface IEncryptionService
     DecryptResult Decrypt(string cipherText, string? associatedData = null);
 
     /// <summary>
+    /// Like <see cref="Decrypt"/>, but returns <c>false</c> instead of throwing when the package cannot be decrypted because of the input:
+    /// it is malformed (not Base64, unknown strategy, too short), tampered with, or the associated data does not match.
+    /// Example: <c>if (encryption.TryDecrypt(cipherText, out var result, userId)) { ... }</c>
+    /// </summary>
+    /// <param name="cipherText">The full encrypted package (including header and cryptographic payload).</param>
+    /// <param name="result">The decrypted plain text and rotation flag when the method returns <c>true</c>; <c>default</c> otherwise.</param>
+    /// <param name="associatedData">Optional additional data to be authenticated; must match the value used in <see cref="Encrypt"/>.</param>
+    /// <returns><c>true</c> if the package was decrypted and authenticated; otherwise <c>false</c>.</returns>
+    /// <exception cref="Exceptions.GlitchCryptException">Still thrown for infrastructure failures, e.g. when the key provider cannot supply the key or the cipher is not supported on this platform.</exception>
+    bool TryDecrypt(string cipherText, out DecryptResult result, string? associatedData = null);
+
+    /// <summary>
     /// Checks whether a stored cipher package was produced with an outdated strategy or key version, without decrypting it.
     /// Useful for background rotation jobs that need to find stale records cheaply.
     /// </summary>

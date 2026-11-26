@@ -86,7 +86,28 @@ public class EncryptionService(
     }
     public DecryptResult Decrypt(string cipherText, string? associatedData = null)
     {
-        var (package, strategyId, keyVersion, settings) = ParsePackage(cipherText);
+        if (!TryDecryptParsed(ParsePackage(cipherText), associatedData, out var result))
+            throw new GlitchCryptException("Decryption failed due to authentication tag mismatch. Data may be corrupted or tampered with.");
+        return result;
+    }
+    public bool TryDecrypt(string cipherText, out DecryptResult result, string? associatedData = null)
+    {
+        result = default;
+        // Key provider and platform failures still throw: they are infrastructure errors, not a property of the stored package
+        return TryParsePackage(cipherText, out var parsed) && TryDecryptParsed(parsed, associatedData, out result);
+    }
+    public bool RequiresRotation(string cipherText)
+    {
+        var (_, strategyId, keyVersion, _) = ParsePackage(cipherText);
+        return IsRotationRequired(strategyId, keyVersion);
+    }
+    /* */
+
+    // === PRIVATE METHODS === /* */
+    /// <summary>Decrypts an already parsed package; returns <c>false</c> when the authentication tag does not match (tampered data or wrong associated data).</summary>
+    private bool TryDecryptParsed((byte[] Package, byte StrategyId, ushort KeyVersion, EncryptionStrategySnapshot Settings) parsed, string? associatedData, out DecryptResult result)
+    {
+        var (package, strategyId, keyVersion, settings) = parsed;
 
         // Unpack the data: [strategyId (1 byte)] [key version (2 bytes)] [salt] [nonce] [tag] [cipher text]
         int offset = PackageHeader.Size;
@@ -115,11 +136,13 @@ public class EncryptionService(
 
             // Decryption successful, convert to string and return
             var plainText = Encoding.UTF8.GetString(decryptedData);
-            return new DecryptResult(plainText, IsRotationRequired(strategyId, keyVersion));
+            result = new DecryptResult(plainText, IsRotationRequired(strategyId, keyVersion));
+            return true;
         }
         catch (AuthenticationTagMismatchException)
         {
-            throw new GlitchCryptException("Decryption failed due to authentication tag mismatch. Data may be corrupted or tampered with.");
+            result = default;
+            return false;
         }
         finally
         {
@@ -128,14 +151,19 @@ public class EncryptionService(
             if (decryptedData != null) CryptographicOperations.ZeroMemory(decryptedData);
         }
     }
-    public bool RequiresRotation(string cipherText)
+    private bool TryParsePackage(string cipherText, out (byte[] Package, byte StrategyId, ushort KeyVersion, EncryptionStrategySnapshot Settings) parsed)
     {
-        var (_, strategyId, keyVersion, _) = ParsePackage(cipherText);
-        return IsRotationRequired(strategyId, keyVersion);
+        try
+        {
+            parsed = ParsePackage(cipherText);
+            return true;
+        }
+        catch (GlitchCryptException)
+        {
+            parsed = default;
+            return false;
+        }
     }
-    /* */
-
-    // === PRIVATE METHODS === /* */
     private (byte[] Package, byte StrategyId, ushort KeyVersion, EncryptionStrategySnapshot Settings) ParsePackage(string cipherText)
     {
         // Decode the package and read its header

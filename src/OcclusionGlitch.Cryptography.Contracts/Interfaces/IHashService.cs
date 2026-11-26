@@ -33,6 +33,19 @@ public interface IHashService
     VerifyResult Verify(string plainText, string storedHash);
 
     /// <summary>
+    /// Like <see cref="Verify"/>, but returns <c>false</c> instead of throwing when verification is impossible because of the input:
+    /// the stored hash is malformed (not Base64, unknown strategy, wrong length) or the plain text is null or empty.
+    /// Useful for login endpoints, where a corrupted database value should be treated as a failed login rather than a server error.
+    /// Example: <c>if (hashing.TryVerify(password, storedHash, out var result) &amp;&amp; result.IsMatch) { ... }</c>
+    /// </summary>
+    /// <param name="plainText">The raw data to verify.</param>
+    /// <param name="storedHash">The hash package (including header) stored in the database.</param>
+    /// <param name="result">The verification result when the method returns <c>true</c>; <c>default</c> otherwise.</param>
+    /// <returns><c>true</c> if verification was performed (check <see cref="VerifyResult.IsMatch"/>); <c>false</c> if the input could not be verified.</returns>
+    /// <exception cref="Exceptions.GlitchCryptException">Still thrown for infrastructure failures, e.g. when the key provider cannot supply the pepper.</exception>
+    bool TryVerify(string plainText, string storedHash, out VerifyResult result);
+
+    /// <summary>
     /// Checks whether a stored hash package was produced with an outdated strategy or pepper version, without the plain text.
     /// Useful for reporting how many records are still waiting for rotation.
     /// </summary>

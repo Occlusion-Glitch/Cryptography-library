@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OcclusionGlitch.Cryptography.Contracts.Exceptions;
 using OcclusionGlitch.Cryptography.Contracts.Options;
 using OcclusionGlitch.Cryptography.Services;
@@ -48,6 +49,47 @@ public class BlindIndexRotationTests
 
         Assert.Equal(2, indices.Count);
         Assert.Equal(indices.Count, indices.Distinct().Count());
+    }
+
+    [Fact]
+    public void Search_SkipsLegacyVersionWithMissingPepper_AndLogsErrorOnce()
+    {
+        // Pepper version 5 was removed from the key store, but (1, 5) is still listed in LegacyBlindIndexVersions
+        var keys = new TestKeyProvider(pepperKey: v => v == 5 ? throw new KeyNotFoundException("pepper 5 was removed") : TestKeyProvider.PepperKeyFor(v));
+        var logger = new TestLogger<BlindIndexService>();
+        var options = TestServices.CreateOptions(o =>
+        {
+            o.TargetBlindIndexStrategyId = 2;
+            o.TargetPepperKeyVersion = 6;
+            o.LegacyBlindIndexVersions =
+            [
+                new BlindIndexVersionOptions { StrategyId = 1, PepperKeyVersion = 5 }, // key missing
+                new BlindIndexVersionOptions { StrategyId = 1, PepperKeyVersion = 3 }
+            ];
+        });
+        var service = new BlindIndexService(options, keys, logger);
+
+        var first = service.CreateSearchIndices("user@example.com");
+        var second = service.CreateSearchIndices("user@example.com");
+
+        // The search still works with the remaining versions...
+        Assert.Equal(2, first.Count);
+        Assert.Equal([6, 3], first.Select(i => PackageAssert.ReadHeader(i).KeyVersion));
+        Assert.Equal(first, second);
+
+        // ...and the misconfiguration is reported as an error, once per version
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Contains("pepper key version 5", entry.Message);
+        Assert.IsType<KeyNotFoundException>(entry.Exception?.InnerException);
+    }
+
+    [Fact]
+    public void Search_Throws_WhenTargetPepperIsMissing()
+    {
+        var keys = new TestKeyProvider(pepperKey: _ => throw new KeyNotFoundException());
+
+        Assert.Throws<GlitchCryptException>(() => TestServices.BlindIndex(keys: keys).CreateSearchIndices("value"));
     }
 
     [Theory]

@@ -63,7 +63,29 @@ public class HashService(
     public VerifyResult Verify(string plainText, string storedHash)
     {
         ValidatePlainText(plainText);
-        var (package, strategyId, keyVersion, settings) = ParsePackage(storedHash);
+        return VerifyParsed(plainText, ParsePackage(storedHash));
+    }
+    public bool TryVerify(string plainText, string storedHash, out VerifyResult result)
+    {
+        result = default;
+        if (string.IsNullOrEmpty(plainText) || !TryParsePackage(storedHash, out var parsed))
+            return false;
+
+        // Key provider failures still throw: they are infrastructure errors, not a property of the stored hash
+        result = VerifyParsed(plainText, parsed);
+        return true;
+    }
+    public bool RequiresRotation(string storedHash)
+    {
+        var (_, strategyId, keyVersion, _) = ParsePackage(storedHash);
+        return IsRotationRequired(strategyId, keyVersion);
+    }
+    /* */
+
+    // === PRIVATE METHODS === /* */
+    private VerifyResult VerifyParsed(string plainText, (byte[] Package, byte StrategyId, ushort KeyVersion, HashStrategySnapshot Settings) parsed)
+    {
+        var (package, strategyId, keyVersion, settings) = parsed;
 
         // Unpack the salt and original hash from the package
         ReadOnlySpan<byte> salt = package.AsSpan(PackageHeader.Size, settings.SaltSize);
@@ -93,14 +115,19 @@ public class HashService(
             CryptographicOperations.ZeroMemory(pepperSubKey);
         }
     }
-    public bool RequiresRotation(string storedHash)
+    private bool TryParsePackage(string storedHash, out (byte[] Package, byte StrategyId, ushort KeyVersion, HashStrategySnapshot Settings) parsed)
     {
-        var (_, strategyId, keyVersion, _) = ParsePackage(storedHash);
-        return IsRotationRequired(strategyId, keyVersion);
+        try
+        {
+            parsed = ParsePackage(storedHash);
+            return true;
+        }
+        catch (GlitchCryptException)
+        {
+            parsed = default;
+            return false;
+        }
     }
-    /* */
-
-    // === PRIVATE METHODS === /* */
     private (byte[] Package, byte StrategyId, ushort KeyVersion, HashStrategySnapshot Settings) ParsePackage(string storedHash)
     {
         // Decode the package and read its header

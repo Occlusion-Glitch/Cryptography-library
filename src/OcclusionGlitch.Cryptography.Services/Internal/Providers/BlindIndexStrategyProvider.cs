@@ -31,6 +31,12 @@ internal static class BlindIndexStrategyProvider
             // Truncated 128-bit HMAC-SHA256. Optimized for database storage while maintaining secure lookup entropy.
             { 2, new BlindIndexStrategySnapshot(HashAlgorithmName.SHA256, (128 / 8)) },
 
+            // ID 3:
+            // Algorithm: HMAC-SHA512, Output: 512-bit (64-byte)
+            // -------------------------------------------------------------------------------------------------------------------
+            // Full-length HMAC-SHA512. Maximum entropy for compliance-driven setups; the index is 92 Base64 characters long.
+            { 3, new BlindIndexStrategySnapshot(HashAlgorithmName.SHA512, (512 / 8)) },
+
             // ... other HMAC-based versions could be added here ...
 
         }.ToFrozenDictionary();

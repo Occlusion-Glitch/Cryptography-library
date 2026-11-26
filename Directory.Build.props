@@ -1,0 +1,17 @@
+<Project>
+
+  <!-- Shared by every project in the repository (src, tests, samples). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- Only the library projects in src/ are packed (see src/Directory.Build.props). -->
+    <IsPackable>false</IsPackable>
+
+    <!-- Deterministic paths in CI builds, so Source Link and embedded PDBs point to the repository. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>

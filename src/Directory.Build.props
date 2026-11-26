@@ -1,0 +1,37 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Library projects: packed and published to GitHub Packages. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+
+    <!-- Default version for local builds; a release build can override it: dotnet pack -p:Version=1.2.3 -->
+    <Version>1.0.0</Version>
+
+    <Authors>Occlusion Glitch</Authors>
+    <Company>Occlusion Glitch</Company>
+    <Copyright>Copyright (c) Occlusion Glitch</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Occlusion-Glitch/OcclusionGlitch.Cryptography</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Occlusion-Glitch/OcclusionGlitch.Cryptography</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>cryptography;encryption;aes-gcm;chacha20-poly1305;argon2;pbkdf2;blind-index;key-rotation</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- XML docs ship with the package, so IntelliSense works in consuming projects.
+         CS1591 (missing XML comment) is not an error: implementations are documented through their interfaces. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <!-- Debugging into the package: PDB embedded in the DLL + Source Link to GitHub (GitHub Packages has no symbol server). -->
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+</Project>

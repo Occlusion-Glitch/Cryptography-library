@@ -1,9 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <Description>Contracts for OcclusionGlitch.Cryptography: service interfaces (IEncryptionService, IHashService, IBlindIndexService, IKeyProvider), options and result types. Reference it from layers that only need the abstractions.</Description>
   </PropertyGroup>
 
 </Project>
